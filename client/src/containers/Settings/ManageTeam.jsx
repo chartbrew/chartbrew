@@ -9,6 +9,7 @@ import canAccess from "../../config/canAccess";
 import { selectUser } from "../../slices/user";
 import { cn } from "../../modules/utils";
 import ManageUser from "./ManageUser";
+import TeamSsoSettings from "../TeamSso/TeamSsoSettings";
 import TeamSettings from "./TeamSettings";
 import ApiKeys from "../ApiKeys/ApiKeys";
 import PlatformSettings from "./PlatformSettings";
@@ -93,6 +94,13 @@ function ManageTeam() {
         path="team"
         element={canManageTeam ? <TeamSettingsRoute /> : <Navigate replace to="/settings/profile" />}
       />
+      {canAccess("teamOwner", user.id, team.TeamRoles) && (
+        <Route path="team/sso" element={(
+          <SettingsPage title="Single sign-on">
+            <TeamSsoSettings key={team.id} teamId={team.id} />
+          </SettingsPage>
+        )} />
+      )}
       <Route
         path="team/analytics"
         element={canManageTeam ? (

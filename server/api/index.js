@@ -1,4 +1,5 @@
 const team = require("./TeamRoute");
+const teamSso = require("./TeamSsoRoute");
 const user = require("./UserRoute");
 const project = require("./ProjectRoute");
 const reportTheme = require("./ReportThemeRoute");
@@ -24,6 +25,7 @@ const mcpOAuth = require("./McpOAuthRoute");
 
 module.exports = {
   team,
+  teamSso,
   user,
   project,
   reportTheme,

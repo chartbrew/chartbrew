@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
 import { Link, useNavigate } from "react-router";
 import {
@@ -14,9 +14,9 @@ import {
 } from "@heroui/react";
 import { LuLock, LuMail } from "react-icons/lu";
 
-import cbLogoDark from "../assets/cb_logo_dark.svg";
-import cbLogoLight from "../assets/cb_logo_light.svg";
-import { useTheme } from "../modules/ThemeContext";
+import { begin } from "./TeamSso/api";
+import OrganizationLogo from "./TeamSso/OrganizationLogo";
+import useOrganization from "./TeamSso/useOrganization";
 import {
   login,
   relog,
@@ -43,7 +43,16 @@ function Login() {
 
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const { isDark } = useTheme();
+  const org = useOrganization(email);
+
+  const invited = new URLSearchParams(window.location.search).has("inviteToken");
+  const redirecting = useRef(false);
+  const returnPath = new URLSearchParams(window.location.search).get("returnTo") || "/";
+  useEffect(() => {
+    if (!org?.required || redirecting.current || invited) return;
+    redirecting.current = true;
+    begin(org.teamId, false, returnPath).catch((error) => setErrors({ login: error.message }));
+  }, [org, returnPath, invited]);
 
   const getErrorMessage = (resp, fallbackMessage) => {
     return resp?.error?.message || fallbackMessage;
@@ -58,7 +67,8 @@ function Login() {
       }
     };
 
-    attemptRelog();
+    const params = new URLSearchParams(window.location.search);
+    if (!["team", "project", "inviteToken"].some((key) => params.has(key))) attemptRelog();
   }, [dispatch, navigate]);
 
   const onSendResetRequest = async () => {
@@ -83,6 +93,15 @@ function Login() {
     setResetLoading(false);
     setResetDone(true);
   };
+
+  async function startInvitedTeamSignIn(teamId) {
+    try {
+      await begin(teamId);
+    } catch (error) {
+      setLoading(false);
+      setErrors({ login: error.message, otpToken: error.message });
+    }
+  }
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -139,6 +158,11 @@ function Login() {
           login: getErrorMessage(addMemberResp, "Unable to accept invitation"),
         }));
         setLoading(false);
+        return;
+      }
+
+      if (addMemberResp.payload?.requiresSso) {
+        await startInvitedTeamSignIn(addMemberResp.payload.id);
         return;
       }
 
@@ -200,6 +224,10 @@ function Login() {
         setLoading(false);
         return;
       }
+      if (addMemberResp.payload?.requiresSso) {
+        await startInvitedTeamSignIn(addMemberResp.payload.id);
+        return;
+      }
     }
 
     setLoading(false);
@@ -210,13 +238,7 @@ function Login() {
     <div className="min-h-screen bg-surface-secondary px-6 py-6 sm:px-8 sm:py-8">
       <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-5xl flex-col justify-between gap-12">
         <header className="flex flex-col justify-center items-center">
-          <Link to="/">
-            <img
-              src={isDark ? cbLogoDark : cbLogoLight}
-              className="w-[150px]"
-              alt="Chartbrew logo"
-            />
-          </Link>
+          <OrganizationLogo brand={org?.brand} />
         </header>
 
         <main className="flex flex-1 items-center justify-center">
@@ -228,13 +250,25 @@ function Login() {
                     Welcome back
                   </h1>
                   <p className="text-sm text-muted">
-                    Sign in to your Chartbrew account
+                    {org?.brand ? "Sign in to " + org.brand.name : "Sign in to your Chartbrew account"}
                   </p>
                 </div>
 
                 <div className="h-8" />
 
-                <form onSubmit={handleLogin} className="space-y-3">
+                {org && !invited && (
+                  <Button
+                    className="mb-4 w-full"
+                    variant="primary"
+                    onPress={() => begin(org.teamId, false, returnPath).catch((error) => setErrors({ login: error.message }))}
+                  >
+                    Sign in with your organization
+                  </Button>
+                )}
+                {org?.required && !invited && errors.login && (
+                  <p role="alert" className="text-sm text-danger">{errors.login}</p>
+                )}
+                <form onSubmit={handleLogin} className="space-y-3" hidden={org?.required && !invited}>
                   <TextField
                     fullWidth
                     name="email"
@@ -329,7 +363,7 @@ function Login() {
 
                   <p className="text-sm text-muted">
                     You don&apos;t have an account yet?{" "}
-                    <Link to="/signup" className="font-medium text-foreground hover:text-accent">
+                    <Link to={"/signup" + window.location.search} className="font-medium text-foreground hover:text-accent">
                       Sign up here
                     </Link>
                   </p>

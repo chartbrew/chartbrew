@@ -1,3 +1,4 @@
+const { listFilter } = require("../modules/teamSso/access");
 const { teamRoles, viewerRoles } = require("../../shared/roles.json");
 const rateLimit = require("express-rate-limit");
 const jwt = require("jsonwebtoken");
@@ -438,7 +439,7 @@ module.exports = (app) => {
   /*
   ** [MASTER] Route to get all the charts
   */
-  app.get("/chart", verifyToken, (req, res) => {
+  app.get("/chart", verifyToken, async (req, res) => {
     if (!req.user.admin) {
       return res.status(401).send({ error: "Not authorized" });
     }
@@ -453,7 +454,7 @@ module.exports = (app) => {
       conditions.attributes = inclusions;
     }
 
-    return chartController.findAll(conditions)
+    return chartController.findAll({ ...conditions, where: await listFilter("chart") })
       .then((charts) => {
         return res.status(200).send(charts);
       })

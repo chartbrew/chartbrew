@@ -1,5 +1,10 @@
 const { teamRoles } = require("../../shared/roles.json");
 const _ = require("lodash");
+const db = require("../models/models");
+const store = require("../modules/teamSso/transactions");
+const ssoService = require("../modules/teamSso/service");
+const mail = require("../modules/mail");
+const sso = require("../modules/teamSso/access");
 const jwt = require("jsonwebtoken");
 const rateLimit = require("express-rate-limit");
 
@@ -114,8 +119,8 @@ module.exports = (app) => {
    */
   app.get("/team", verifyToken, (req, res) => {
     return teamController.getUserTeams(req.user.id)
-      .then((teams) => {
-        return res.status(200).send(teams);
+      .then(async (teams) => {
+        return res.status(200).send(await sso.visibleTeams(teams, req.ssoTeam));
       })
       .catch((error) => {
         return res.status(400).send(error);
@@ -291,7 +296,7 @@ module.exports = (app) => {
   // --------------------------------------
 
   // a route to send a team invite
-  app.post("/team/:id/invite", verifyToken, checkPermissions("createAny", "teamInvite"), (req, res) => {
+  app.post("/team/:id/invite", verifyToken, checkPermissions("createAny", "teamInvite"), async (req, res) => {
     const role = req.body.role ?? "projectViewer";
     if (!teamController.isInvitableRole(role)) {
       return res.status(400).send({ error: "Invalid invitation role" });
@@ -305,6 +310,16 @@ module.exports = (app) => {
       user_id: req.user.id,
     };
 
+    const policy = await db.TeamSso.findByPk(req.params.id);
+    if (policy?.active) {
+      const email = String(req.body.email || "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "Enter the recipient's email." });
+      const jti = store.random();
+      await store.put(`invite:${jti}`, true, Date.now() + 30 * 86400000);
+      const token = jwt.sign({ ...payload, jti, recipient: email }, app.settings.encryptionKey, { expiresIn: "30d" });
+      await mail.sendInvite({ team_id: req.params.id, token, email }, req.user.name, "your Chartbrew team");
+      return res.json({ sent: true });
+    }
     const token = jwt.sign(payload, app.settings.encryptionKey, {
       expiresIn: 2592000 // a month
     }, (err, token) => {
@@ -319,32 +334,31 @@ module.exports = (app) => {
   // --------------------------------------
 
   // route for adding a team member with invite url
-  app.post("/team/user/:user_id", verifyToken, (req, res) => {
-    if (!req.params.user_id || !req.body.token) return res.status(400).send("Missing fields");
-    if (`${req.params.user_id}` !== `${req.user.id}`) {
-      return res.status(400).send("Malformed request");
+  app.post("/team/user/:user_id", verifyToken, async (req, res) => {
+    if (String(req.params.user_id) !== String(req.user.id)) return res.sendStatus(403);
+    const token = req.body.token;
+    const decoded = ssoService.inviteClaims(token);
+    if (!decoded) return res.status(401).send({ error: "Invalid or expired invitation" });
+    if (!teamController.isInvitableRole(decoded.role || "projectViewer")) return res.status(400).send({ error: "Invalid invitation role" });
+    const teamId = decoded.team_id;
+    const policy = await db.TeamSso.findByPk(teamId);
+    if ((policy?.active || decoded.recipient) && decoded.recipient !== req.user.email.toLowerCase()) {
+      return res.status(403).json({ error: "Use the invitation sent to your email address." });
     }
-
-    let newRole = {};
-    return jwt.verify(req.body.token, app.settings.encryptionKey, (err, decoded) => {
-      if (err || !decoded?.team_id) {
-        return res.status(401).send({ error: "Invalid or expired invitation" });
-      }
-
-      return teamController.addTeamRole(decoded.team_id, req.user.id, decoded.role || "projectViewer", decoded.projects, decoded.canExport)
-        .then((role) => {
-          newRole = role;
-          return teamController.findById(newRole.team_id);
-        })
-        .then((team) => {
-          const modTeam = team;
-          if (team.Projects) modTeam.setDataValue("Projects", filterProjects(team.Projects, newRole));
-          return res.status(200).send(modTeam);
-        })
-        .catch((error) => {
-          return res.status(400).send(error);
-        });
-    });
+    try {
+      const role = await db.sequelize.transaction(async (transaction) => {
+        if (decoded.recipient && !await store.read(`invite:${decoded.jti}`, true, transaction)) {
+          throw new Error("Invitation already used");
+        }
+        return teamController.addTeamRole(teamId, req.user.id, decoded.role || "projectViewer", decoded.projects, decoded.canExport, transaction);
+      });
+      if (policy?.required) return res.json({ id: role.team_id, requiresSso: true });
+      const team = await teamController.findById(teamId);
+      if (team.Projects) team.setDataValue("Projects", filterProjects(team.Projects, role));
+      return res.json(team);
+    } catch {
+      return res.status(400).json({ error: "Could not accept this invitation. Ask for a new invitation." });
+    }
   });
   // --------------------------------------
 

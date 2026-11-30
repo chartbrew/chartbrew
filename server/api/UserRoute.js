@@ -5,6 +5,8 @@ const rateLimit = require("express-rate-limit");
 const UserController = require("../controllers/UserController");
 const verifyUser = require("../modules/verifyUser");
 const verifyToken = require("../modules/verifyToken");
+const db = require("../models/models");
+const sso = require("../modules/teamSso/service");
 const userResponse = require("../modules/userResponse");
 
 const apiLimiter = (max = 10) => {
@@ -127,8 +129,11 @@ module.exports = (app) => {
 
     // check if the invite token is valid and has a team_id
     const { inviteToken } = req.body;
-    const decodedToken = await jwt.verify(inviteToken, app.settings.encryptionKey);
-    if (!decodedToken?.team_id) return res.status(400).send("invalid invite token");
+    const teamId = await sso.inviteTeam(inviteToken);
+    if (!teamId) return res.status(400).send("Invalid invitation");
+    const decodedToken = jwt.decode(inviteToken);
+    const policy = await db.TeamSso.findByPk(teamId);
+    if ((policy?.active || decodedToken.recipient) && decodedToken.recipient !== String(req.body.email).trim().toLowerCase()) return res.status(400).send("invalid invite token");
 
     const icon = req.body.name.substring(0, 2);
 

@@ -84,8 +84,8 @@ class ProjectController {
     return project;
   }
 
-  findAll() {
-    return db.Project.findAll()
+  findAll(where = {}) {
+    return db.Project.findAll({ where })
       .then((projects) => {
         return Promise.resolve(projects);
       })

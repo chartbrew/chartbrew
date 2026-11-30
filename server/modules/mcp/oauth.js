@@ -1,3 +1,4 @@
+const { listFilter } = require("../teamSso/access");
 const { createHash, createHmac, randomBytes, timingSafeEqual } = require("crypto");
 const jwt = require("jsonwebtoken");
 const { Op } = require("sequelize");
@@ -219,7 +220,7 @@ async function consentInfo(id, userId) {
     await grant.update({ user_id: userId }, { transaction });
     const client = await db.McpOAuthClient.findByPk(grant.client_id, { transaction });
     const roles = await db.TeamRole.findAll({
-      where: { user_id: userId, role: { [Op.in]: [...TEAM_WIDE_ROLES, ...PROJECT_ROLES] } },
+      where: { user_id: userId, ...await listFilter(), role: { [Op.in]: [...TEAM_WIDE_ROLES, ...PROJECT_ROLES] } },
       include: [{ model: db.Team, attributes: ["id", "name"], required: true }],
       transaction,
     });

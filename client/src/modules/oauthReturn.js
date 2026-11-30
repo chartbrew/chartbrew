@@ -1,4 +1,6 @@
 export function oauthReturnPath(search) {
+  const dashboard = new URLSearchParams(search).get("returnTo");
+  if (/^\/(?:dashboard|project)\/\d+(?:[/?#]|$)/.test(dashboard || "")) return dashboard;
   const slackLink = new URLSearchParams(search).get("slackLink");
   if (/^[a-f0-9]{64}$/.test(slackLink || "")) return `/integrations/slack/account?token=${slackLink}`;
   const preview = new URLSearchParams(search).get("preview");

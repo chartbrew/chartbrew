@@ -1,4 +1,5 @@
 const db = require("../models/models");
+const sso = require("./teamSso/access");
 const userResponse = require("./userResponse");
 const verifySessionToken = require("./verifySessionToken");
 
@@ -21,12 +22,22 @@ async function verifyToken(req, res, next, failureHandler = null, options = {}) 
     try {
       decoded = verifySessionToken(token);
     } catch (err) {
-      return sendAuthenticationFailure(failureHandler, req, res, 401, "Unauthorized access.");
+      try {
+        decoded = sso.verifyScoped(token);
+      } catch {
+        return sendAuthenticationFailure(failureHandler, req, res, 401, "Unauthorized access.");
+      }
     }
 
     if (!decoded?.id) {
       return sendAuthenticationFailure(failureHandler, req, res, 401, "Unauthorized access.");
     }
+
+    if (!await sso.authorize(req, decoded)) {
+      return res.status(403).json({ error: "Sign in through your organization to continue.", code: "team_sso_required" });
+    }
+    req.ssoTeam = decoded.ssoTeam;
+    req.sessionClaims = decoded;
 
     if (options.validateToken) {
       try {
@@ -51,7 +62,7 @@ async function verifyToken(req, res, next, failureHandler = null, options = {}) 
         required: false,
       }]
     })
-      .then((user) => {
+      .then(async (user) => {
         if (!user) {
           return sendAuthenticationFailure(
             failureHandler,
@@ -68,7 +79,8 @@ async function verifyToken(req, res, next, failureHandler = null, options = {}) 
 
         const userObj = userResponse(user);
         userObj.token = token;
-        userObj.admin = user.admin;
+        userObj.admin = decoded.ssoTeam ? false : user.admin;
+        userObj.PinnedDashboards = await sso.visiblePins(userObj.PinnedDashboards, decoded.ssoTeam);
 
         req.user = userObj;
         return next();

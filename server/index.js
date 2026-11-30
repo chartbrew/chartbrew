@@ -21,6 +21,7 @@ const settings = require("./settings");
 const routes = require("./api");
 const appsRoutes = require("./apps");
 
+const { recheckDomains } = require("./modules/teamSso/service");
 const cleanChartCache = require("./modules/CleanChartCache");
 const cleanAuthCache = require("./modules/CleanAuthCache");
 const parseQueryParams = require("./middlewares/parseQueryParams");
@@ -72,7 +73,7 @@ app.set("trust proxy", 1);
 app.use(busboy());
 if (process.env.NODE_ENV !== "production") {
   app.set("trust proxy", true);
-  app.use(morgan("dev"));
+  app.use(morgan("dev", { skip: (req) => req.path.startsWith("/sso/") }));
 }
 app.use(cookieParser());
 app.use(urlencoded({
@@ -145,6 +146,11 @@ const migrateOnStartup = shouldMigrateOnStartup();
 if (!migrateOnStartup) {
   console.info("Skipping automatic database migrations in development. Run npm run db:migrate when needed."); // eslint-disable-line
 }
+
+const domainCheck = setInterval(() => {
+  recheckDomains().catch(() => console.warn("Could not check SSO domain records.")); // eslint-disable-line
+}, 3600000);
+domainCheck.unref();
 
 const databasePreparation = migrateOnStartup ? db.migrate() : Promise.resolve([]);
 

@@ -102,3 +102,16 @@ This document covers all authentication and user management flows in Chartbrew.
 - Onboarding offers team roles only and defaults to `teamEditor`.
 
 Role values use the existing string column. No database migration or new configuration is needed. API key scopes are checked against the current role, so a role change also removes stale write access.
+
+## Team single sign-on
+
+Run `npm ci` and `npm run db:migrate` in `server/`. Restart the API and rebuild the client for deployment. Set the existing public API and client URLs to their HTTPS addresses. Configure the existing SMTP settings for team invitations and recovery notices.
+
+1. As team owner, open **Settings → Single sign-on**. Register the displayed redirect URI with the OIDC provider, or use the displayed SAML entity ID and assertion consumer service URL. For SAML, configure the provider to sign both the response and the assertion. Import its metadata, including overlapping signing certificates during renewal.
+2. Save the draft, test it, and activate it. Use the team sign-in link to link your account. Save the recovery link and recovery codes before requiring SSO.
+3. Use **Business profile** to edit the organization name and logo. Return to **Single sign-on** to preview and publish them. To enable discovery from the general sign-in page, add the displayed TXT record to the exact email domain and select **Verify domain**.
+4. Invite members from team settings. Active SSO teams send a single-use invitation to each recipient. Sign-in uses the membership and project access that the owner or admin assigned.
+
+For an internal OIDC provider, the instance administrator can mount a JSON array of exact trusted HTTPS origins at `server/config/sso-trusted-origins.json`. Include the issuer origin and each private token or key endpoint origin. Chartbrew still checks resolved addresses, blocks metadata services, and rejects redirects on backend provider requests.
+
+The OS eligibility decision is in `server/modules/teamSso/access.js`. Both adapters use the same account linking, session, and recovery rules. A change to the active provider revision ends existing team sessions.

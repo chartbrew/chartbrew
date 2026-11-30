@@ -1,11 +1,10 @@
 import React, { useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Button } from "@heroui/react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 
-import cbLogoDark from "../assets/cb_logo_dark.svg";
-import cbLogoLight from "../assets/cb_logo_light.svg";
-import { useTheme } from "../modules/ThemeContext";
+import OrganizationLogo from "./TeamSso/OrganizationLogo";
+import useOrganization from "./TeamSso/useOrganization";
 import { clearUser, selectUser } from "../slices/user";
 import { removeAuthToken } from "../modules/auth";
 
@@ -14,7 +13,7 @@ function UserInvite() {
   const fetchRef = useRef(null);
   const dispatch = useDispatch();
   const user = useSelector(selectUser);
-  const { isDark } = useTheme();
+  const org = useOrganization();
 
   useEffect(() => {
     if (user.id && !fetchRef.current) {
@@ -43,20 +42,14 @@ function UserInvite() {
     <div className="min-h-screen bg-surface-secondary px-6 py-6 sm:px-8 sm:py-8">
       <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-5xl flex-col justify-between gap-12">
         <header className="flex flex-col items-center justify-center">
-          <Link to="/">
-            <img
-              src={isDark ? cbLogoDark : cbLogoLight}
-              className="w-[150px]"
-              alt="Chartbrew logo"
-            />
-          </Link>
+          <OrganizationLogo brand={org?.brand} />
         </header>
 
         <main className="flex flex-1 items-center justify-center">
           <div className="w-full max-w-md">
             <div className="space-y-2 text-center">
               <h1 className="text-balance text-3xl font-semibold text-foreground">
-                You&apos;ve been invited to join Chartbrew
+                {org?.brand ? "Join " + org.brand.name : "You’ve been invited to join Chartbrew"}
               </h1>
               <p className="text-sm text-muted">
                 Please select an option below

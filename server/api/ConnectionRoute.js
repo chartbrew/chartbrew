@@ -1,3 +1,4 @@
+const { listFilter } = require("../modules/teamSso/access");
 const { withSourceExecutionContext } = require("../modules/sourceExecution");
 const multer = require("multer");
 const fs = require("fs");
@@ -179,12 +180,12 @@ module.exports = (app) => {
   /*
   ** [MASTER] Route to get all the connections
   */
-  app.get("/connection", verifyToken, (req, res) => {
+  app.get("/connection", verifyToken, async (req, res) => {
     if (!req.user.admin) {
       return res.status(401).send({ error: "Not authorized" });
     }
 
-    return connectionController.findAll()
+    return connectionController.findAll(await listFilter())
       .then((connections) => {
         return res.status(200).send(connections.map(redactConnectionSecrets));
       })

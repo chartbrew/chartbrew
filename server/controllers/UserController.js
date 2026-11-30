@@ -1,3 +1,4 @@
+const { visiblePins } = require("../modules/teamSso/access");
 const simplecrypt = require("simplecrypt");
 const { v4: uuid } = require("uuid");
 const jwt = require("jsonwebtoken");
@@ -359,8 +360,9 @@ class UserController {
     return db.User.findOne({
       where: { "id": id },
       include: [{ model: db.TeamRole }, { model: db.PinnedDashboard, required: false }],
-    }).then((user) => {
+    }).then(async (user) => {
       if (!user) return new Promise((resolve, reject) => reject(new Error(404)));
+      user.PinnedDashboards = await visiblePins(user.PinnedDashboards);
       return user;
     }).catch((error) => {
       return new Promise((resolve, reject) => reject(error.message));
