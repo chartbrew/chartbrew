@@ -19,8 +19,8 @@ const observation = require("./ObservationRoute");
 const platform = require("./PlatformSettingsRoute");
 const dataApi = require("./DataApiRoute");
 const chartImage = require("./ChartImageRoute");
-const mcp = require("./McpRoute");
-const mcpOAuth = require("./McpOAuthRoute");
+//const mcp = require("./McpRoute");
+//const mcpOAuth = require("./McpOAuthRoute");
 
 module.exports = {
   team,
@@ -44,6 +44,6 @@ module.exports = {
   platform,
   dataApi,
   chartImage,
-  mcp,
-  mcpOAuth,
+  //mcp,
+  //mcpOAuth,
 };
