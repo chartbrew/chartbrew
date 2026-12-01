@@ -44,7 +44,7 @@ import {
   runQueryOnPublic, runQueryWithFilters, selectCharts, shouldSkipFiltering, setCharts
 } from "../../slices/chart";
 import Chart from "../Chart/Chart";
-import logo from "../../assets/logo_inverted.png";
+import logo from "../../assets/habitadata.svg";
 import { API_HOST } from "../../config/settings";
 import canAccess from "../../config/canAccess";
 import SharingSettings from "./components/SharingSettings";
@@ -694,12 +694,12 @@ function Report({ editMode = false }) {
       <div>
         <Helmet>
           <title>
-            {newChanges.dashboardTitle || project.dashboardTitle || project.name || "Chartbrew dashboard"}
+            {newChanges.dashboardTitle || project.dashboardTitle || project.name || "HabitaData dashboard"}
           </title>
-          <meta name="description" content={project.description || newChanges.description || "Chartbrew dashboard"} />
+          <meta name="description" content={project.description || newChanges.description || "HabitaData dashboard"} />
           <meta name="robots" content="noindex" />
-          <meta name="og:title" content={newChanges.dashboardTitle || project.dashboardTitle || project.name || "Chartbrew dashboard"} />
-          <meta name="og:description" content={project.description || newChanges.description || "Chartbrew dashboard"} />
+          <meta name="og:title" content={newChanges.dashboardTitle || project.dashboardTitle || project.name || "HabitaData dashboard"} />
+          <meta name="og:description" content={project.description || newChanges.description || "HabitaData dashboard"} />
 
           {(newChanges?.headerCode || project?.headerCode) && !removeStyling && (
             <style type="text/css">{newChanges.headerCode}</style>
@@ -793,7 +793,7 @@ function Report({ editMode = false }) {
       <div>
         <div className="container mx-auto pt-16">
           <div className="flex flex-col items-center justify-center">
-            <img src={logo} height={50} width={50} alt="Chartbrew logo" className="rounded-none" />
+            <img src={logo} height={50} width={50} alt="HabitaData" className="rounded-none" />
             <div className="h-2" />
             <h3 className="text-xl font-bold">{"This report is not available"}</h3>
             <p className="text-sm">{"This report is not available because it has no charts or it is not public."}</p>
@@ -808,16 +808,16 @@ function Report({ editMode = false }) {
     <div className="dashboard-container min-h-screen bg-background text-foreground" data-dashboard-loading={loading || !project.id || charts.some((chart) => chart.onReport && !chart.draft && chart.initialDataPending)}>
       <Helmet>
         <title>
-          {newChanges.dashboardTitle || project.dashboardTitle || project.name || "Chartbrew dashboard"}
+          {newChanges.dashboardTitle || project.dashboardTitle || project.name || "HabitaData dashboard"}
         </title>
-        <meta name="description" content={project.description || newChanges.description || "Chartbrew dashboard"} />
+        <meta name="description" content={project.description || newChanges.description || "HabitaData dashboard"} />
         <meta name="robots" content="noindex" />
-        <meta name="og:title" content={newChanges.dashboardTitle || project.dashboardTitle || project.name || "Chartbrew dashboard"} />
-        <meta name="og:description" content={project.description || newChanges.description || "Chartbrew dashboard"} />
+        <meta name="og:title" content={newChanges.dashboardTitle || project.dashboardTitle || project.name || "HabitaData dashboard"} />
+        <meta name="og:description" content={project.description || newChanges.description || "HabitaData dashboard"} />
         <meta name="og:image" content={project.logo ? `${API_HOST}/${project.logo}` : logo} />
         <meta name="og:url" content={window.location.href} />
         <meta name="og:type" content="website" />
-        <meta name="og:site_name" content={project.name || "Chartbrew dashboard"} />
+        <meta name="og:site_name" content={project.name || "HabitaData dashboard"} />
         <meta name="og:locale" content="en_US" />
         {(newChanges?.headerCode || project?.headerCode) && !removeStyling && (
           <style type="text/css">{newChanges.headerCode}</style>

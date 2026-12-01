@@ -6,22 +6,18 @@ import {
 } from "@heroui/react";
 import {
   LuBook, LuBookOpenText, LuContrast, LuFileCode2, LuGithub, LuHeartHandshake, LuSquareKanban, LuLogOut,
-  LuMoon, LuSettings, LuSmile, LuSun, LuUser, LuWallpaper,
+  LuMoon, LuSettings, LuSmile, LuSparkles, LuSun, LuUser, LuWallpaper,
 } from "react-icons/lu";
 import { TbBrandDiscord } from "react-icons/tb";
 
 import { logout, selectUser } from "../slices/user";
+import BrandLogo from "./BrandLogo";
 import FeedbackForm from "./FeedbackForm";
-import cbLogo from "../assets/logo_blue.png";
-import cbLogoInverted from "../assets/logo_inverted.png";
 import canAccess from "../config/canAccess";
 import { selectTeam, selectTeams } from "../slices/team";
 import { selectAiModalOpen, hideAiModal, toggleAiModal } from "../slices/ui";
 import { useTheme } from "../modules/ThemeContext";
-import cbFullLogoLight from "../assets/cb_logo_light.svg";
-import cbFullLogoDark from "../assets/cb_logo_dark.svg";
 import AiModal from "../containers/Ai/AiModal";
-import ChartbrewAiIcon from "./ChartbrewAiIcon";
 
 /*
   The navbar component used throughout the app
@@ -158,16 +154,16 @@ function NavbarContainer() {
         <div className="flex items-center">
           {params.teamId && (
             <Link to="/">
-              <img src={isDark ? cbLogoInverted : cbLogo} alt="Chartbrew Logo" width={30}  />
+              <BrandLogo compact size={30} />
             </Link>
           )}
           {!params.teamId && (
             <>
               <Link to="/" className="hidden sm:block">
-                <img src={isDark ? cbFullLogoDark : cbFullLogoLight} alt="Chartbrew Logo" width={120}  />
+                <BrandLogo size={32} />
               </Link>
               <Link to="/" className="block sm:hidden">
-                <img src={isDark ? cbLogoInverted : cbLogo} alt="Chartbrew Logo" width={30} />
+                <BrandLogo compact size={30} />
               </Link>
             </>
           )}
@@ -257,8 +253,8 @@ function NavbarContainer() {
                 size="sm"
                 className="chartbrew-ai-button"
               >
-                <ChartbrewAiIcon size={18} />
-                Ask Chartbrew AI
+                <LuSparkles size={18} />
+                Ask your data
               </Button>
           )}
 
@@ -334,7 +330,7 @@ function NavbarContainer() {
         <Modal.Container>
           <Modal.Dialog className="sm:max-w-[500px]">
             <Modal.Header>
-              <Modal.Heading>Chartbrew UI Appearance</Modal.Heading>
+              <Modal.Heading>HabitaData Appearance</Modal.Heading>
             </Modal.Header>
             <Modal.Body>
             <div className="flex flex-row justify-between gap-2">

@@ -12,15 +12,15 @@ function ChartbrewAiIcon({ size = 16, className = "", ...props }) {
       width={size}
       {...props}
     >
-      <rect x="0" y="0" width="8" height="8" fill="#048bde" opacity="0" />
-      <rect x="10" y="0" width="8" height="8" fill="#048bde" opacity="0.45" />
-      <rect x="20" y="0" width="8" height="8" fill="#048bde" opacity="0" />
-      <rect x="0" y="10" width="8" height="8" fill="#048bde" />
-      <rect x="10" y="10" width="8" height="8" fill="#f17041" />
-      <rect x="20" y="10" width="8" height="8" fill="#048bde" />
-      <rect x="0" y="20" width="8" height="8" fill="#048bde" opacity="0" />
-      <rect x="10" y="20" width="8" height="8" fill="#048bde" opacity="0.45" />
-      <rect x="20" y="20" width="8" height="8" fill="#048bde" opacity="0" />
+      <rect x="0" y="0" width="8" height="8" fill="var(--accent)" opacity="0" />
+      <rect x="10" y="0" width="8" height="8" fill="var(--accent)" opacity="0.45" />
+      <rect x="20" y="0" width="8" height="8" fill="var(--accent)" opacity="0" />
+      <rect x="0" y="10" width="8" height="8" fill="var(--accent)" />
+      <rect x="10" y="10" width="8" height="8" fill="var(--cb-secondary-500)" />
+      <rect x="20" y="10" width="8" height="8" fill="var(--accent)" />
+      <rect x="0" y="20" width="8" height="8" fill="var(--accent)" opacity="0" />
+      <rect x="10" y="20" width="8" height="8" fill="var(--accent)" opacity="0.45" />
+      <rect x="20" y="20" width="8" height="8" fill="var(--accent)" opacity="0" />
     </svg>
   );
 }

@@ -3,11 +3,12 @@ import PropTypes from "prop-types"
 import { Avatar, Badge, Button, Chip, Dropdown, Separator, Tooltip } from "@heroui/react"
 import { useNavigate } from "react-router"
 import { useDispatch, useSelector } from "react-redux"
-import { LuActivity, LuBook, LuBookOpenText, LuFileCode2, LuGithub, LuSmile, LuSquareKanban, LuCheck, LuChevronDown, LuCoffee, LuLayers, LuLayoutGrid, LuLogOut, LuMonitor, LuMoon, LuPlug, LuPlus, LuPuzzle, LuSettings, LuSun, LuUser, LuUserPlus, LuCircleHelp } from "react-icons/lu"
+import { LuActivity, LuBook, LuBookOpenText, LuFileCode2, LuGithub, LuSmile, LuSquareKanban, LuCheck, LuChevronDown, LuInfo, LuLayers, LuLayoutGrid, LuLogOut, LuMonitor, LuMoon, LuPlug, LuPlus, LuPuzzle, LuSettings, LuSun, LuUser, LuUserPlus, LuCircleHelp } from "react-icons/lu"
 
 import { TbBrandDiscord } from "react-icons/tb"
 import { VscMcp } from "react-icons/vsc"
 
+import BrandLogo from "./BrandLogo";
 import SidebarDashboards from "./SidebarDashboards"
 import { cn } from "../modules/utils"
 import { useTheme } from "../modules/ThemeContext"
@@ -172,6 +173,9 @@ function Sidebar({ collapsed }) {
       )}
     >
       <div className="flex h-full flex-col">
+        <div className={cn("flex min-h-14 shrink-0 items-center border-b border-divider", collapsed ? "justify-center" : "px-4")}>
+          <BrandLogo compact={collapsed} />
+        </div>
         <div className="min-h-0 flex-1 overflow-y-auto pb-4">
           <Dropdown>
             <Dropdown.Trigger
@@ -269,7 +273,7 @@ function Sidebar({ collapsed }) {
                       className="justify-center"
                       onPress={() => navigate("/")}
                     >
-                      <LuCoffee size={20} />
+                      <LuInfo size={20} />
                     </Button>
                   </Tooltip.Trigger>
                   <Tooltip.Content placement="right">Home</Tooltip.Content>
@@ -282,7 +286,7 @@ function Sidebar({ collapsed }) {
                   className="justify-start"
                   onPress={() => navigate("/")}
                 >
-                  <LuCoffee size={18} />
+                  <LuInfo size={18} />
                   Home
                 </Button>
               )}

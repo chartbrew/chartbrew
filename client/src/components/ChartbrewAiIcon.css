@@ -1,6 +1,5 @@
 .chartbrew-ai-icon[data-motion="halo"] rect:not(:nth-child(5)) {
   --chartbrew-spark-rest: 1;
-  fill: #048bde;
   animation: chartbrew-spark-pass 0.4s cubic-bezier(0.25, 1, 0.5, 1) calc(0.12s + var(--phase) * 0.105s) both;
 }
 .chartbrew-ai-icon[data-motion="halo"] rect:nth-child(2),

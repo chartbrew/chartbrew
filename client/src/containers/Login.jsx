@@ -14,9 +14,7 @@ import {
 } from "@heroui/react";
 import { LuLock, LuMail } from "react-icons/lu";
 
-import cbLogoDark from "../assets/cb_logo_dark.svg";
-import cbLogoLight from "../assets/cb_logo_light.svg";
-import { useTheme } from "../modules/ThemeContext";
+import BrandLogo from "../components/BrandLogo";
 import {
   login,
   relog,
@@ -43,7 +41,6 @@ function Login() {
 
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const { isDark } = useTheme();
 
   const getErrorMessage = (resp, fallbackMessage) => {
     return resp?.error?.message || fallbackMessage;
@@ -207,16 +204,13 @@ function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-surface-secondary px-6 py-6 sm:px-8 sm:py-8">
+    <div className="min-h-screen bg-background px-6 py-6 sm:px-8 sm:py-8">
       <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-5xl flex-col justify-between gap-12">
         <header className="flex flex-col justify-center items-center">
-          <Link to="/">
-            <img
-              src={isDark ? cbLogoDark : cbLogoLight}
-              className="w-[150px]"
-              alt="Chartbrew logo"
-            />
+          <Link to="/" className="text-2xl">
+            <BrandLogo size={42} />
           </Link>
+          <p lang="pt-BR" className="mt-2 text-sm text-muted">Dados que transformam espaços.</p>
         </header>
 
         <main className="flex flex-1 items-center justify-center">
@@ -228,7 +222,7 @@ function Login() {
                     Welcome back
                   </h1>
                   <p className="text-sm text-muted">
-                    Sign in to your Chartbrew account
+                    Sign in to your HabitaData account
                   </p>
                 </div>
 
@@ -402,7 +396,7 @@ function Login() {
         </main>
 
         <footer className="mx-auto max-w-md text-center text-sm text-muted">
-          By continuing to use Chartbrew, you agree to our{" "}
+          By continuing, you agree to the Chartbrew{" "}
           <a
             href="https://chartbrew.com/legal/terms"
             rel="noopener noreferrer"
@@ -437,7 +431,7 @@ function Login() {
             <Modal.Header>
               <Modal.Heading>Reset your password</Modal.Heading>
               <p className="mt-1 text-sm text-muted">
-                We&apos;ll email you instructions if the address is registered with Chartbrew.
+                We&apos;ll email you instructions if the address is registered with HabitaData.
               </p>
             </Modal.Header>
             <Modal.Body className="space-y-4 p-1">
@@ -469,7 +463,7 @@ function Login() {
               {resetDone && (
                 <p className="text-sm text-success">
                   We will send further instructions over email if the address is registered with
-                  Chartbrew.
+                  HabitaData.
                 </p>
               )}
             </Modal.Body>

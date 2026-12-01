@@ -246,25 +246,25 @@
     --tooltip-delay: 700ms;
     --tooltip-close-delay: 0ms;
 
-    --cb-primary-100: #CBEAFD;
-    --cb-primary-200: #98E7FB;
-    --cb-primary-300: #64CFF5;
-    --cb-primary-400: #3DA8EB;
-    --cb-primary-500: #048BDE;
-    --cb-primary-600: #0276BE;
-    --cb-primary-700: #02639F;
-    --cb-primary-800: #014F80;
-    --cb-primary-900: #00416A;
+    --cb-primary-100: #DCEEF2;
+    --cb-primary-200: #BBDDE5;
+    --cb-primary-300: #8AC4D2;
+    --cb-primary-400: #548FA0;
+    --cb-primary-500: #174C5B;
+    --cb-primary-600: #143F4D;
+    --cb-primary-700: #103640;
+    --cb-primary-800: #0C2B33;
+    --cb-primary-900: #082128;
 
-    --cb-secondary-100: #FEEDD9;
-    --cb-secondary-200: #FDD6B3;
-    --cb-secondary-300: #FAB98C;
-    --cb-secondary-400: #F69C6F;
-    --cb-secondary-500: #F17041;
-    --cb-secondary-600: #CF4F2F;
-    --cb-secondary-700: #AD3220;
-    --cb-secondary-800: #8B1B14;
-    --cb-secondary-900: #730C0D;
+    --cb-secondary-100: #E0F3EB;
+    --cb-secondary-200: #BFE7D7;
+    --cb-secondary-300: #93D1B9;
+    --cb-secondary-400: #66B69A;
+    --cb-secondary-500: #419D78;
+    --cb-secondary-600: #317E60;
+    --cb-secondary-700: #26634B;
+    --cb-secondary-800: #1C4D3A;
+    --cb-secondary-900: #14382B;
 
     --cb-success-500: #22c55e;
     --cb-success-foreground: #052e16;
@@ -274,7 +274,7 @@
     --cb-danger-foreground: #ffffff;
 
     --cb-content1: #ffffff;
-    --cb-content2: #f7f7f7;
+    --cb-content2: #F5F7FA;
     --cb-content3: #e4e4e7;
     --cb-content4: #d4d4d8;
 
@@ -292,7 +292,7 @@
     --cb-default-foreground: #11181c;
 
     /* Theme Colors (Light Mode) */
-    --background: oklch(97.02% 0.0016 46.92);
+    --background: #F5F7FA;
     --border: oklch(90.00% 0.0016 46.92);
     --danger: oklch(65.32% 0.2335 24.83);
     --danger-foreground: oklch(99.11% 0 0);
@@ -322,8 +322,8 @@
     --warning: oklch(78.19% 0.1590 71.42);
     --warning-foreground: oklch(21.03% 0.0059 71.42);
 
-    --accent: oklch(61.77% 0.1586 246.21);
-  --accent-foreground: oklch(99.11% 0 0);
+    --accent: var(--cb-primary-500);
+    --accent-foreground: oklch(99.11% 0 0);
     --focus: var(--cb-primary-500);
 
     --radius: 0.5rem;
@@ -339,25 +339,25 @@
   [data-theme="dark"] {
     color-scheme: dark;
 
-    --cb-primary-100: #CBEAFD;
-    --cb-primary-200: #98E7FB;
-    --cb-primary-300: #64CFF5;
-    --cb-primary-400: #3DA8EB;
-    --cb-primary-500: #E0E0DB;
-    --cb-primary-600: #0276BE;
-    --cb-primary-700: #02639F;
-    --cb-primary-800: #014F80;
-    --cb-primary-900: #00416A;
+    --cb-primary-100: #DCEEF2;
+    --cb-primary-200: #BBDDE5;
+    --cb-primary-300: #8AC4D2;
+    --cb-primary-400: #548FA0;
+    --cb-primary-500: #8AC4D2;
+    --cb-primary-600: #143F4D;
+    --cb-primary-700: #103640;
+    --cb-primary-800: #0C2B33;
+    --cb-primary-900: #082128;
 
-    --cb-secondary-100: #FEEDD9;
-    --cb-secondary-200: #FDD6B3;
-    --cb-secondary-300: #FAB98C;
-    --cb-secondary-400: #F69C6F;
-    --cb-secondary-500: #F17041;
-    --cb-secondary-600: #CF4F2F;
-    --cb-secondary-700: #AD3220;
-    --cb-secondary-800: #8B1B14;
-    --cb-secondary-900: #730C0D;
+    --cb-secondary-100: #E0F3EB;
+    --cb-secondary-200: #BFE7D7;
+    --cb-secondary-300: #93D1B9;
+    --cb-secondary-400: #66B69A;
+    --cb-secondary-500: #419D78;
+    --cb-secondary-600: #317E60;
+    --cb-secondary-700: #26634B;
+    --cb-secondary-800: #1C4D3A;
+    --cb-secondary-900: #14382B;
 
     --cb-success-500: #22c55e;
     --cb-success-foreground: #052e16;
@@ -413,8 +413,8 @@
     --warning: oklch(82.03% 0.1392 75.43);
     --warning-foreground: oklch(21.03% 0.0059 75.43);
 
-    --accent: oklch(61.77% 0.1586 246.21);
-  --accent-foreground: oklch(99.11% 0 0);
+    --accent: var(--cb-primary-500);
+    --accent-foreground: #082128;
     --focus: var(--cb-primary-500);
 
     --radius: 0.5rem;
@@ -470,14 +470,14 @@
   }
 
   .cb-code-editor .cb-monaco-variable {
-    background: rgba(4, 139, 222, 0.12);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
     border-bottom: 1px solid rgba(4, 139, 222, 0.65);
     border-radius: 3px;
     cursor: pointer;
   }
 
   .cb-code-editor .cb-monaco-variable-hover {
-    background: rgba(4, 139, 222, 0.22);
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
     border-bottom: 1px solid rgba(4, 139, 222, 0.85);
     border-radius: 3px;
     cursor: pointer;

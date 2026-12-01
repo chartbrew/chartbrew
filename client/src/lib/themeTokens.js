@@ -14,29 +14,29 @@ export const commonColors = {
 };
 
 const primary = {
-  100: "#CBEAFD",
-  200: "#98E7FB",
-  300: "#64CFF5",
-  400: "#3DA8EB",
-  500: "#048BDE",
-  600: "#0276BE",
-  700: "#02639F",
-  800: "#014F80",
-  900: "#00416A",
-  DEFAULT: "#048BDE",
+  100: "#DCEEF2",
+  200: "#BBDDE5",
+  300: "#8AC4D2",
+  400: "#548FA0",
+  500: "#174C5B",
+  600: "#143F4D",
+  700: "#103640",
+  800: "#0C2B33",
+  900: "#082128",
+  DEFAULT: "#174C5B",
 };
 
 const secondary = {
-  100: "#FEEDD9",
-  200: "#FDD6B3",
-  300: "#FAB98C",
-  400: "#F69C6F",
-  500: "#F17041",
-  600: "#CF4F2F",
-  700: "#AD3220",
-  800: "#8B1B14",
-  900: "#730C0D",
-  DEFAULT: "#F17041",
+  100: "#E0F3EB",
+  200: "#BFE7D7",
+  300: "#93D1B9",
+  400: "#66B69A",
+  500: "#419D78",
+  600: "#317E60",
+  700: "#26634B",
+  800: "#1C4D3A",
+  900: "#14382B",
+  DEFAULT: "#419D78",
 };
 
 const success = {
@@ -117,7 +117,7 @@ export const semanticColors = {
       foreground: "#11181C",
     },
     content2: {
-      DEFAULT: "#f7f7f7",
+      DEFAULT: "#F5F7FA",
       foreground: "#27272a",
     },
     content3: {
@@ -129,12 +129,12 @@ export const semanticColors = {
       foreground: "#52525b",
     },
     background: {
-      DEFAULT: "#F2F6FB",
+      DEFAULT: "#F5F7FA",
       foreground: "#11181C",
     },
   },
   dark: {
-    primary,
+    primary: { ...primary, 500: "#8AC4D2", DEFAULT: "#8AC4D2" },
     secondary,
     success,
     warning,

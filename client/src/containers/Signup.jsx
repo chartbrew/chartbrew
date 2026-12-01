@@ -11,9 +11,7 @@ import {
 } from "@heroui/react";
 import { LuLock, LuMail, LuUser } from "react-icons/lu";
 
-import cbLogoDark from "../assets/cb_logo_dark.svg";
-import cbLogoLight from "../assets/cb_logo_light.svg";
-import { useTheme } from "../modules/ThemeContext";
+import BrandLogo from "../components/BrandLogo";
 import { addTeamMember } from "../slices/team";
 import {
   required,
@@ -33,7 +31,6 @@ function Signup() {
 
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const { isDark } = useTheme();
 
   const getErrorMessage = (resp, fallbackMessage) => {
     return resp?.error?.message || fallbackMessage;
@@ -104,23 +101,20 @@ function Signup() {
   };
 
   return (
-    <div className="min-h-screen bg-surface-secondary px-6 py-6 sm:px-8 sm:py-8">
+    <div className="min-h-screen bg-background px-6 py-6 sm:px-8 sm:py-8">
       <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-5xl flex-col justify-between gap-12">
         <header className="flex flex-col items-center justify-center">
-          <Link to="/">
-            <img
-              src={isDark ? cbLogoDark : cbLogoLight}
-              className="w-[150px]"
-              alt="Chartbrew logo"
-            />
+          <Link to="/" className="text-2xl">
+            <BrandLogo size={42} />
           </Link>
+          <p lang="pt-BR" className="mt-2 text-sm text-muted">Dados que transformam espaços.</p>
         </header>
 
         <main className="flex flex-1 items-center justify-center">
           <div className="w-full max-w-md">
             <div className="space-y-2 text-center">
               <h1 className="text-balance text-3xl font-semibold text-foreground">
-                Create your Chartbrew account
+                Create your HabitaData account
               </h1>
               <p className="text-sm text-muted">
                 Enter your new sign in details
@@ -264,7 +258,7 @@ function Signup() {
         </main>
 
         <footer className="mx-auto max-w-md text-center text-sm text-muted">
-          By signing up for a Chartbrew account, you agree to our{" "}
+          By signing up, you agree to the Chartbrew{" "}
           <a
             href="https://chartbrew.com/legal/terms"
             rel="noopener noreferrer"

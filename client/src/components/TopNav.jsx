@@ -6,6 +6,7 @@ import {
   LuExternalLink,
   LuPanelLeftClose,
   LuPanelLeftOpen,
+  LuSparkles,
 } from "react-icons/lu";
 import { Badge, Breadcrumbs, Button, Chip, Popover, Separator } from "@heroui/react";
 
@@ -16,7 +17,6 @@ import { selectChart } from "../slices/chart";
 import { selectIntegrations } from "../slices/integration";
 import { getObservation } from "../api/observations";
 import getDatasetDisplayName from "../modules/getDatasetDisplayName";
-import ChartbrewAiIcon from "./ChartbrewAiIcon";
 import {
   getNewsFeedUrl,
   getSeenNewsIds,
@@ -206,7 +206,7 @@ function TopNav() {
               variant="outline"
               className="chartbrew-ai-button"
             >
-              <ChartbrewAiIcon size={18} />
+              <LuSparkles size={18} />
               Ask your data
             </Button>
           ) : null}

@@ -25,7 +25,7 @@ export default function McpConsent() {
     setInfo(null);
     setError("");
     if (framed) {
-      setError("Open Chartbrew in a separate tab, then start the connection again in your app.");
+      setError("Open HabitaData in a separate tab, then start the connection again in your app.");
       return undefined;
     }
     if (!/^[a-f0-9-]{36}$/.test(requestId || "")) {
@@ -71,7 +71,7 @@ export default function McpConsent() {
   return (
     <main className="min-h-screen bg-surface-secondary px-4 py-12 sm:py-20">
       <Helmet>
-        <title>Connect an app | Chartbrew</title>
+        <title>Connect an app | HabitaData</title>
         <meta
           name="referrer"
           content="no-referrer"
@@ -83,7 +83,7 @@ export default function McpConsent() {
             aria-hidden
             className="text-accent"
           />
-          Chartbrew
+          HabitaData
         </div>
         {!info && !error ? (
           <div
@@ -97,7 +97,7 @@ export default function McpConsent() {
         {info ? (
           <>
             <h1 className="text-2xl font-semibold break-words">
-              Allow {info.app.name} to access Chartbrew?
+              Allow {info.app.name} to access HabitaData?
             </h1>
             <p className="mt-3 text-sm text-muted break-words">
               Return address: {info.app.returnHost}
@@ -227,7 +227,7 @@ export default function McpConsent() {
             variant="secondary"
             onPress={() => navigate("/")}
           >
-            Back to Chartbrew
+            Back to HabitaData
           </Button>
         ) : null}
       </div>

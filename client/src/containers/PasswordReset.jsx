@@ -8,12 +8,10 @@ import {
 
 import { changePasswordWithToken } from "../slices/user";
 import { cleanErrors as cleanErrorsAction } from "../actions/error";
-import cbLogoSmall from "../assets/logo_inverted.png";
-import cbLogo from "../assets/logo_blue.png";
 import Row from "../components/Row";
 import { ButtonSpinner } from "../components/ButtonSpinner";
 import Text from "../components/Text";
-import { useTheme } from "../modules/ThemeContext";
+import BrandLogo from "../components/BrandLogo";
 import Callout from "../components/Callout";
 
 /*
@@ -29,7 +27,6 @@ function PasswordReset(props) {
   const { cleanErrors } = props;
   const navigate = useNavigate();
 
-  const { isDark } = useTheme();
   const dispatch = useDispatch();
 
   useEffect(() => {
@@ -74,11 +71,12 @@ function PasswordReset(props) {
   return (
     <div style={styles.container}>
       <div className="container mx-auto max-w-xl px-4">
-        <Row>
-          <Link to="/">
-            <img src={isDark ? cbLogoSmall : cbLogo} style={{ width: 70 }} alt="Chartbrew logo" />
+        <header>
+          <Link to="/" className="text-2xl">
+            <BrandLogo size={42} />
           </Link>
-        </Row>
+          <p lang="pt-BR" className="mt-2 text-sm text-muted">Dados que transformam espaços.</p>
+        </header>
         <div className="h-4" />
         <Row>
           <Text size="h2">

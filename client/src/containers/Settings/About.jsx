@@ -10,7 +10,7 @@ import {
 
 import CupLoader from "../../components/CupLoader";
 import { getPlatformSettings } from "../../api/platformSettings";
-import AboutCup from "./AboutCup";
+import habitaMark from "../../assets/habitadata.svg";
 
 const LINK_ICONS = {
   website: LuGlobe,
@@ -54,16 +54,23 @@ function About() {
   return (
     <section className="overflow-hidden rounded-3xl border border-divider bg-surface">
       <div className="grid items-center gap-2 px-6 py-8 sm:px-10 lg:grid-cols-2 lg:gap-8 lg:px-12 lg:py-14">
-        <AboutCup />
+        <img src={habitaMark} alt="" className="mx-auto w-24 sm:w-32" width={128} height={128} />
         <div className="pb-6 pt-4 lg:py-8">
-          <h2 className="text-5xl font-semibold tracking-normal sm:text-6xl">Chartbrew</h2>
+          <h2 className="text-5xl font-semibold tracking-normal sm:text-6xl">HabitaData</h2>
+          <p lang="pt-BR" className="mt-3 text-lg text-muted">Dados que transformam espaços.</p>
           <p className="mt-4 text-sm text-muted">Version {data.version}</p>
           <p className="mt-8 max-w-xs text-lg leading-8 text-muted">
-            Created and maintained by{" "}
+            Based on Chartbrew by Depomo Ltd. Chartbrew was created by{" "}
             <Link className="text-lg" href="https://x.com/razvanilin" rel="noopener noreferrer" target="_blank">
               Razvan Ilin
             </Link>
             .
+          </p>
+          <p className="mt-3 text-sm text-muted">
+            Copyright © 2025 Depomo Ltd. (Chartbrew).{" "}
+            <Link href="https://github.com/chartbrew/chartbrew/blob/master/LICENSE-FSL.md" rel="noopener noreferrer" target="_blank">
+              FSL-1.1-MIT license
+            </Link>
           </p>
         </div>
       </div>

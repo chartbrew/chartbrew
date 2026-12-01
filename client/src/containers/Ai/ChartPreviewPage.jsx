@@ -53,7 +53,7 @@ export default function ChartPreviewPage() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-8">
       <Helmet>
-        <title>{preview?.parsed.chartName || "Chart preview"} | Chartbrew</title>
+        <title>{preview?.parsed.chartName || "Chart preview"} | HabitaData</title>
       </Helmet>
       <nav>
         <Button
@@ -65,7 +65,7 @@ export default function ChartPreviewPage() {
             />
           )}
         >
-          Open Chartbrew
+          Open HabitaData
         </Button>
       </nav>
       {error ? (
