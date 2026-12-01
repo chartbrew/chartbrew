@@ -82,8 +82,13 @@ module.exports = (app) => {
   }));
   app.post(`${manage}/domain`, verifyToken, owner, handle(async (req, res) => {
     const domain = req.body.domain ? service.domainName(req.body.domain) : null;
-    await req.policy.update({ domain, verified: false, challenge: domain ? store.random() : null });
-    audit("domain_changed", req.policy.team_id, req.user.id);
+    const changed = await db.sequelize.transaction(async (transaction) => {
+      const row = await db.TeamSso.findByPk(req.policy.team_id, { transaction, lock: true });
+      if (row.domain === domain) return false;
+      await row.update({ domain, verified: false, challenge: domain ? store.random() : null }, { transaction });
+      return true;
+    });
+    if (changed) audit("domain_changed", req.policy.team_id, req.user.id);
     return res.sendStatus(204);
   }));
   app.post(`${manage}/verify-domain`, verifyToken, owner, handle(async (req, res) => {

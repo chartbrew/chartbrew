@@ -88,13 +88,8 @@ class SocketManager {
         credentials: true
       },
       transports: ["websocket", "polling"],
-      // Add connection state recovery for better resilience
       pingTimeout: 60000,
       pingInterval: 25000,
-      connectionStateRecovery: {
-        maxDisconnectionDuration: 2 * 60 * 1000, // 2 minutes
-        skipMiddlewares: true,
-      },
       path: "/socket.io"
     });
 
@@ -184,6 +179,7 @@ class SocketManager {
   }
 
   setupConnectionHandling() {
+    this.io.on("deliver-authorized", (...args) => this.emitLocalAuthorized(...args));
     this.io.on("connection", (socket) => {
       // Authentication middleware
       socket.on("authenticate", async (data) => {
@@ -199,7 +195,8 @@ class SocketManager {
               if (room !== socket.id) socket.leave(room);
             }
           }
-          socket.data.claims = user.socketClaims;
+          // Keep the credential local to the connection that received it.
+          socket.sessionToken = token;
           socket.data.teamId = teamId;
         } catch (error) {
           socket.emit("authenticated", { success: false, error: error.message || "Unauthorized access" });
@@ -303,12 +300,26 @@ class SocketManager {
     return sso.authorize({ route: { path: "/team/:id" }, params: { id: teamId } }, claims);
   }
 
-  async emitAuthorized(room, event, data, teamId) {
+  emitAuthorized(room, event, data, teamId) {
+    if (!this.io) return;
+    if (this.pubClient) this.io.serverSideEmit("deliver-authorized", room, event, data, teamId);
+    return this.emitLocalAuthorized(room, event, data, teamId);
+  }
+
+  async emitLocalAuthorized(room, event, data, teamId) {
     if (!this.io) return;
     try {
-      const sockets = await this.io.in(room).fetchSockets();
+      const sockets = await this.io.local.in(room).fetchSockets();
       await Promise.all(sockets.map(async (socket) => {
-        if (await this.canReceive(socket.data.claims, teamId || socket.data.teamId)) socket.emit(event, data);
+        const token = socket.sessionToken;
+        let user;
+        try {
+          user = await this.authenticateToken(token);
+        } catch {
+          return;
+        }
+        const allowed = await this.canReceive(user.socketClaims, teamId || socket.data.teamId);
+        if (allowed && socket.sessionToken === token && socket.rooms.has(room)) socket.emit(event, data);
       }));
     } catch (error) {
       console.warn("Could not verify access for a live update."); // eslint-disable-line

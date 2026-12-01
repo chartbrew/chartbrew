@@ -36,6 +36,75 @@ beforeAll(async () => {
 });
 
 describe("team single sign-on", () => {
+  it.each(["account version", "revoked token"])("stops live delivery after a change to the %s", async (reason) => {
+    const { owner, team, revision } = await fixture();
+    const role = await db.TeamRole.findOne({ where: { user_id: owner.id, team_id: team.id } });
+    const token = access.scopedSession(owner, team.id, revision, undefined, role.id);
+    const manager = require("../../modules/socketManager");
+    const room = `team:${team.id}`;
+    const handlers = new Map();
+    const socket = {
+      id: randomUUID(), rooms: new Set(), data: {}, emit: vi.fn(),
+      on: (name, handler) => handlers.set(name, handler),
+      join(name) { this.rooms.add(name); },
+    };
+    const events = new Map();
+    const previous = manager.io;
+    manager.io = {
+      local: { in: () => ({ fetchSockets: async () => [socket] }) },
+      on: (name, handler) => events.set(name, handler),
+    };
+    try {
+      manager.setupConnectionHandling();
+      events.get("connection")(socket);
+      await handlers.get("authenticate")({ token, teamId: team.id });
+      expect(socket.emit).toHaveBeenCalledWith("authenticated", { success: true });
+      socket.emit.mockClear();
+      await manager.emitAuthorized(room, "update", {});
+      expect(socket.emit).toHaveBeenCalledOnce();
+      if (reason === "account version") await owner.increment("sessionVersion");
+      else await db.TokenBlacklist.create({ token });
+      await manager.emitAuthorized(room, "update", {});
+      await events.get("deliver-authorized")(room, "update", {}, team.id);
+      expect(socket.emit).toHaveBeenCalledTimes(1);
+    } finally {
+      handlers.get("disconnect")?.();
+      manager.io = previous;
+    }
+  });
+
+  it("preserves DNS proof on repeat saves and replaces it when the domain changes", async () => {
+    const { team, row, auth } = await fixture();
+    const save = (domain) => request(app).post(`/sso/manage/${team.id}/domain`).set("Authorization", auth).send({ domain }).expect(204);
+    await save("first.example");
+    const { challenge } = await row.reload();
+    await save("first.example");
+    expect((await row.reload()).challenge).toBe(challenge);
+    await row.update({ verified: true });
+    await save(" FIRST.EXAMPLE ");
+    expect(await row.reload()).toMatchObject({ challenge, verified: true });
+    await save("second.example");
+    expect(await row.reload()).toMatchObject({ domain: "second.example", verified: false });
+    expect(row.challenge).not.toBe(challenge);
+    await save("");
+    expect(await row.reload()).toMatchObject({ domain: null, challenge: null, verified: false });
+  });
+
+  it.each([
+    [{ ...config, issuer: "invalid URL" }, "Enter a valid HTTPS provider URL."],
+    [{ ...config, secret: "" }, "Enter the OIDC client secret."],
+    [{ ...config, clientId: "" }, "Enter the OIDC client ID."],
+    [{ protocol: "saml", metadata: "<" }, "Enter valid SAML metadata XML from your identity provider."],
+    [{
+      protocol: "saml",
+      metadata: '<EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="test"><IDPSSODescriptor><SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="https://id.example"/></IDPSSODescriptor></EntityDescriptor>',
+    }, "Import metadata that includes a signing certificate."],
+  ])("returns the provider setup error for an invalid draft", async (draft, message) => {
+    const { team, auth } = await fixture();
+    const res = await request(app).put(`/sso/manage/${team.id}/draft`).set("Authorization", auth).send(draft).expect(400);
+    expect(res.body).toEqual({ error: message });
+  });
+
   it("publishes a snapshot and returns only the approved public identity", async () => {
     const { team, auth } = await fixture();
     const path = `/sso/manage/${team.id}`;

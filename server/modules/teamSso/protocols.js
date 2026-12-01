@@ -1,5 +1,5 @@
 const { SAML, generateServiceProviderMetadata } = require("@node-saml/node-saml");
-const { DOMParser } = require("@xmldom/xmldom");
+const { DOMParser, onErrorStopParsing } = require("@xmldom/xmldom");
 const allowPrivateProvider = require("./trustedOrigins");
 const safeRequest = require("../safeRequest");
 const store = require("./transactions");
@@ -12,7 +12,7 @@ function xml(value) {
   if (typeof value !== "string" || value.length > 1024 * 1024 || /<!DOCTYPE|<!ENTITY/i.test(value)) {
     throw new Error("Invalid XML.");
   }
-  return new DOMParser().parseFromString(value, "application/xml");
+  return new DOMParser({ onError: onErrorStopParsing }).parseFromString(value, "application/xml");
 }
 
 function httpsUrl(value) {
@@ -21,26 +21,46 @@ function httpsUrl(value) {
   return url.href;
 }
 
-function configure(input) {
+function setupError(message) {
+  return Object.assign(new Error(message), { status: 400 });
+}
+
+function providerUrl(value) {
+  try {
+    return httpsUrl(value);
+  } catch {
+    throw setupError("Enter a valid HTTPS provider URL.");
+  }
+}
+
+function configure(input = {}) {
   if (input.protocol === "oidc") {
-    httpsUrl(input.issuer);
-    if (!input.clientId?.trim() || !input.secret?.trim()) throw new Error("Enter the client ID and secret.");
+    providerUrl(input.issuer);
+    if (typeof input.clientId !== "string" || !input.clientId.trim()) throw setupError("Enter the OIDC client ID.");
+    if (typeof input.secret !== "string" || !input.secret.trim()) throw setupError("Enter the OIDC client secret.");
     return { protocol: "oidc", issuer: input.issuer, clientId: input.clientId.trim(), secret: input.secret };
   }
-  if (input.protocol !== "saml") throw new Error("Choose OIDC or SAML.");
-  const root = xml(input.metadata).documentElement;
-  if (root.localName !== "EntityDescriptor" || root.namespaceURI !== metadataNs) throw new Error("Import one identity provider.");
+  if (input.protocol !== "saml") throw setupError("Choose OIDC or SAML.");
+  let root;
+  try {
+    root = xml(input.metadata).documentElement;
+  } catch {
+    throw setupError("Enter valid SAML metadata XML from your identity provider.");
+  }
+  if (root?.localName !== "EntityDescriptor" || root.namespaceURI !== metadataNs) throw setupError("Import one identity provider.");
   const providers = root.getElementsByTagNameNS(metadataNs, "IDPSSODescriptor");
-  if (providers.length !== 1) throw new Error("Import one identity provider.");
+  if (providers.length !== 1) throw setupError("Import one identity provider.");
   const services = Array.from(providers[0].getElementsByTagNameNS(metadataNs, "SingleSignOnService"));
   const redirect = services.find((node) => node.getAttribute("Binding") === "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect");
   const keys = Array.from(providers[0].getElementsByTagNameNS(metadataNs, "KeyDescriptor"));
   const certs = keys.filter((key) => !key.getAttribute("use") || key.getAttribute("use") === "signing")
     .flatMap((key) => Array.from(key.getElementsByTagNameNS("http://www.w3.org/2000/09/xmldsig#", "X509Certificate")))
-    .map((cert) => cert.textContent.trim());
+    .map((cert) => cert.textContent.trim()).filter(Boolean);
   const issuer = root.getAttribute("entityID");
-  if (!issuer || !redirect || !certs.length) throw new Error("Import metadata with a signing certificate and redirect URL.");
-  return { protocol: "saml", issuer, certs, entryPoint: httpsUrl(redirect.getAttribute("Location")), attribute: input.attribute?.trim() };
+  if (!issuer) throw setupError("Import metadata that includes the provider entity ID.");
+  if (!redirect) throw setupError("Import metadata with an HTTP-Redirect sign-in URL.");
+  if (!certs.length) throw setupError("Import metadata that includes a signing certificate.");
+  return { protocol: "saml", issuer, certs, entryPoint: providerUrl(redirect.getAttribute("Location")), attribute: input.attribute?.trim() };
 }
 
 function endpoints(teamId) {
