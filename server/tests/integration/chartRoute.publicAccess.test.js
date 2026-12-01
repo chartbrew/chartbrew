@@ -131,6 +131,13 @@ describe("ChartRoute public access", () => {
       expiresIn: "1h",
     });
 
+    await request(app)
+      .get(`/chart/share/${sharePolicy.share_string}`)
+      .query({ token: validToken })
+      .expect(401);
+
+    await seeded.project.update({ public: true });
+    await seeded.chart.update({ onReport: true, shareable: true });
     const validResponse = await request(app)
       .get(`/chart/share/${sharePolicy.share_string}`)
       .query({ token: validToken })

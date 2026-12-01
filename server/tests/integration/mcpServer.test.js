@@ -268,6 +268,7 @@ describe("Chartbrew MCP private server", () => {
 
   it("executes bounded read-only SQL against the isolated test database", async () => {
     const { call, connection } = await fixture();
+    vi.stubEnv("CB_ALLOW_PRIVATE_NETWORK_CALLS", "true");
     const details = testDbManager.getConnectionDetails();
     await connection.update({
       type: details.dialect,

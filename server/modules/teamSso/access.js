@@ -74,6 +74,9 @@ async function authorize(req, claims) {
   }
   const teamId = await requestTeam(req);
   if (!teamId) return true;
+  if (!/^[1-9]\d*$/.test(String(teamId)) || !Number.isSafeInteger(Number(teamId))) {
+    throw Object.assign(new Error("Choose a valid team."), { status: 400 });
+  }
   const policy = await db.TeamSso.findByPk(teamId, { attributes: ["required"] });
   return !policy?.required;
 }

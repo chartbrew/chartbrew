@@ -96,7 +96,7 @@ describe("AI SQL persistence boundaries", () => {
     vi.spyOn(db.Connection, "findByPk").mockResolvedValue({ id: 1, team_id: 7, type: "clickhouse" });
     vi.spyOn(db.Project, "findByPk").mockResolvedValue({ id: 2, team_id: 7, ghost: false });
     vi.spyOn(db.Dataset, "findByPk").mockResolvedValue({ id: 3, team_id: 7, main_dr_id: 4 });
-    vi.spyOn(db.DataRequest, "findByPk").mockResolvedValue({ id: 4, connection_id: 1 });
+    vi.spyOn(db.DataRequest, "findOne").mockResolvedValue({ id: 4, connection_id: 1 });
     vi.spyOn(DatasetController.prototype, "createWithDataRequests").mockRejectedValue(new Error("unexpected save"));
     vi.spyOn(db.Dataset, "create").mockRejectedValue(new Error("unexpected save"));
     vi.spyOn(db.Dataset, "update").mockRejectedValue(new Error("unexpected update"));
