@@ -18,6 +18,8 @@ import { selectProjects } from "../slices/project";
 */
 function InviteMembersForm(props) {
   const [error, setError] = useState("");
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [projectAccess, setProjectAccess] = useState([]);
   const [exportAllowed, setExportAllowed] = useState(false);
@@ -52,6 +54,7 @@ function InviteMembersForm(props) {
     setError("");
     const action = await dispatch(generateInviteUrl({
       team_id: team.id,
+      email,
       projects: isTeamRole ? [] : projectAccess,
       canExport: isTeamRole || exportAllowed,
       role,
@@ -61,6 +64,7 @@ function InviteMembersForm(props) {
       setError("We could not create your invite link. Try again.");
       return;
     }
+    setSent(action.payload === null);
     setUrlCopied(false);
     setInviteUrl(action.payload);
     setLinkRevision((revision) => revision + 1);
@@ -135,7 +139,6 @@ function InviteMembersForm(props) {
       {showHeading ? (
         <>
           <div className="text-lg font-semibold font-tight">Invite team members</div>
-          <div className="text-sm text-gray-500">Generate a link that can be used to invite team members to your team.</div>
         </>
       ) : null}
       {!selectedProjects && (
@@ -284,15 +287,25 @@ function InviteMembersForm(props) {
       )}
 
       <div className="h-4" />
+      {team.ssoEnabled && (
+        <TextField name="recipient" type="email" className="mb-3">
+          <Label>Recipient email</Label>
+          <InputGroup variant="secondary">
+            <InputGroup.Input value={email} onChange={(event) => { setEmail(event.target.value); setSent(false); }} />
+          </InputGroup>
+        </TextField>
+      )}
+      {sent && <p role="status">Invitation sent.</p>}
       <div>
         <Button
           isPending={loading}
+          isDisabled={team.ssoEnabled && !email.trim()}
           onPress={_onGenerateUrl}
           variant="primary"
           size="sm"
         >
           {loading ? <ButtonSpinner /> : null}
-          {loading ? "Generating..." : "Generate invite link"}
+          {team.ssoEnabled ? "Send invitation" : "Generate invite link"}
         </Button>
       </div>
 

@@ -241,3 +241,10 @@ module.exports.sendObservationDigest = async (data) => {
     to: data.recipient,
   });
 };
+
+module.exports.ssoRecovery = (email) => nodemail.sendMail({
+  from: settings.adminMail,
+  to: email,
+  subject: "Your team used single sign-on recovery",
+  text: "An owner removed your team's single sign-on connection with a recovery code. Review your team settings.",
+});

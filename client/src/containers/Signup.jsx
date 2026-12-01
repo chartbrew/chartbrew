@@ -11,9 +11,9 @@ import {
 } from "@heroui/react";
 import { LuLock, LuMail, LuUser } from "react-icons/lu";
 
-import cbLogoDark from "../assets/cb_logo_dark.svg";
-import cbLogoLight from "../assets/cb_logo_light.svg";
-import { useTheme } from "../modules/ThemeContext";
+import { begin } from "./TeamSso/api";
+import OrganizationLogo from "./TeamSso/OrganizationLogo";
+import useOrganization from "./TeamSso/useOrganization";
 import { addTeamMember } from "../slices/team";
 import {
   required,
@@ -33,7 +33,7 @@ function Signup() {
 
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const { isDark } = useTheme();
+  const org = useOrganization(email);
 
   const getErrorMessage = (resp, fallbackMessage) => {
     return resp?.error?.message || fallbackMessage;
@@ -86,7 +86,8 @@ function Signup() {
       setLoading(false);
       setAddedToTeam(true);
       setTimeout(() => {
-        navigate("/");
+        if (addMemberResp.payload?.requiresSso) navigate("/login?team=" + addMemberResp.payload.id);
+        else navigate("/");
       }, 3000);
       return;
     }
@@ -107,20 +108,14 @@ function Signup() {
     <div className="min-h-screen bg-surface-secondary px-6 py-6 sm:px-8 sm:py-8">
       <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-5xl flex-col justify-between gap-12">
         <header className="flex flex-col items-center justify-center">
-          <Link to="/">
-            <img
-              src={isDark ? cbLogoDark : cbLogoLight}
-              className="w-[150px]"
-              alt="Chartbrew logo"
-            />
-          </Link>
+          <OrganizationLogo brand={org?.brand} />
         </header>
 
         <main className="flex flex-1 items-center justify-center">
           <div className="w-full max-w-md">
             <div className="space-y-2 text-center">
               <h1 className="text-balance text-3xl font-semibold text-foreground">
-                Create your Chartbrew account
+                {org?.brand && new URLSearchParams(window.location.search).has("inviteToken") ? "Join " + org.brand.name : "Create your Chartbrew account"}
               </h1>
               <p className="text-sm text-muted">
                 Enter your new sign in details
@@ -129,6 +124,14 @@ function Signup() {
 
             <div className="h-8" />
 
+            {org && !new URLSearchParams(window.location.search).has("inviteToken") && (
+              <div className="mb-5 grid gap-2">
+                <Button variant="secondary" onPress={() => begin(org.teamId).catch((e) => setSignupError(e.message))}>
+                  Sign in with your organization
+                </Button>
+                <p className="text-sm text-muted">Ask your team owner for an invitation to join.</p>
+              </div>
+            )}
             <form onSubmit={submitUser} className="space-y-3">
               <TextField
                 fullWidth
@@ -255,7 +258,7 @@ function Signup() {
             <div className="text-center">
               <p className="text-sm text-muted">
                 Already have an account?{" "}
-                <Link to="/login" className="font-medium text-foreground hover:text-accent">
+                <Link to={"/login" + window.location.search} className="font-medium text-foreground hover:text-accent">
                   Login here
                 </Link>
               </p>

@@ -3,6 +3,7 @@ import PropTypes from "prop-types";
 import { connect, useDispatch, useSelector } from "react-redux";
 import { Outlet, useLocation, useNavigate } from "react-router";
 
+import { dashboardLoginPath, needsDashboardSignIn } from "../TeamSso/api";
 import LoadingScreen from "../../components/LoadingScreen";
 import { relog } from "../../slices/user";
 import { cleanErrors as cleanErrorsAction } from "../../actions/error";
@@ -42,6 +43,16 @@ function UserDashboard(props) {
   const isChartEditor = /^\/dashboard\/[^/]+\/chart\/[^/]+\/edit\/?$/.test(location.pathname);
 
   useEffect(() => {
+    let active = true;
+    needsDashboardSignIn(location.pathname, location.search)
+      .then((required) => {
+        if (active && required) navigate(dashboardLoginPath(location.pathname, location.search));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [location.pathname, location.search, navigate]);
+
+  useEffect(() => {
     cleanErrors();
 
     if (!initRef.current) {
@@ -55,7 +66,7 @@ function UserDashboard(props) {
           }
         })
         .catch(() => {
-          navigate("/login");
+          navigate(dashboardLoginPath(location.pathname, location.search));
         });
     }
   }, []);

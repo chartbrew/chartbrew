@@ -8,6 +8,9 @@ import { Helmet } from "react-helmet-async";
 import { getAiConversation } from "../api/ai";
 import { getStudioConversationPath } from "./Ai/activeConversation";
 import SuspenseLoader from "../components/SuspenseLoader";
+import { dashboardLoginPath } from "./TeamSso/api";
+import OwnerRecovery from "./TeamSso/OwnerRecovery";
+import CompleteSignIn from "./TeamSso/CompleteSignIn";
 import UserDashboard from "./UserDashboard/UserDashboard";
 
 import {
@@ -64,6 +67,13 @@ import Integration from "./Integrations/Integration/Integration";
 import NoAccessPage from "../components/NoAccessPage";
 import { shouldResumeOnboarding } from "./Onboarding/onboardingState";
 
+function LoginPage() {
+  const { search, hash } = useLocation();
+  if (new URLSearchParams(search).has("recover")) return <OwnerRecovery />;
+  if (hash.startsWith("#sso")) return <CompleteSignIn />;
+  return <Login />;
+}
+
 function authenticatePage() {
   if (window.location.pathname === "/integrations/slack/account") {
     const token = new URLSearchParams(window.location.search).get("token");
@@ -96,8 +106,8 @@ function authenticatePage() {
     return false;
   }
 
-  window.location.pathname = "/login";
-  return true;
+  window.location.replace(dashboardLoginPath(window.location.pathname, window.location.search));
+  return false;
 }
 
 /*
@@ -139,9 +149,7 @@ function Main(props) {
             return dispatch(getTeams());
           }
 
-          if (authenticatePage()) {
-            window.location.pathname = "/login";
-          }
+          authenticatePage();
 
           return null;
         })
@@ -151,7 +159,7 @@ function Main(props) {
 
       dispatch(areThereAnyUsers())
         .then((anyUsers) => {
-          if (!anyUsers?.payload?.areThereAnyUsers && (pathname === "/login" || pathname === "/")) {
+          if (anyUsers?.payload?.areThereAnyUsers === false && (pathname === "/login" || pathname === "/")) {
             navigate("/signup");
           }
         });
@@ -326,7 +334,7 @@ function Main(props) {
               <Route exact path="/signup" element={<Signup />} />
               <Route exact path="/start" element={<Onboarding />} />
               <Route exact path="/google-auth" element={<GoogleAuth />} />
-              <Route exact path="/login" element={<Login />} />
+              <Route exact path="/login" element={<LoginPage />} />
               <Route path="/oauth/consent" element={<McpConsent />} />
               <Route path="/previews/:chartId" element={<ChartPreviewPage />} />
               <Route exact path="/user" element={<UserDashboard />} />

@@ -1,3 +1,4 @@
+const { listFilter } = require("../modules/teamSso/access");
 const { teamRoles, viewerRoles } = require("../../shared/roles.json");
 const path = require("path");
 const fs = require("fs");
@@ -117,12 +118,12 @@ module.exports = (app) => {
   /*
   ** [MASTER] Route to get all the projects
   */
-  app.get("/project", verifyToken, (req, res) => {
+  app.get("/project", verifyToken, async (req, res) => {
     if (!req.user.admin) {
       return res.status(401).send({ error: "Not authorized" });
     }
 
-    return projectController.findAll()
+    return projectController.findAll(await listFilter())
       .then((projects) => {
         return res.status(200).send(projects);
       })

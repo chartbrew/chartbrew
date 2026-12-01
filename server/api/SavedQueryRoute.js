@@ -1,3 +1,4 @@
+const { listFilter } = require("../modules/teamSso/access");
 const SavedQueryController = require("../controllers/SavedQueryController");
 const TeamController = require("../controllers/TeamController");
 const verifyToken = require("../modules/verifyToken");
@@ -37,17 +38,17 @@ module.exports = (app) => {
   /**
    * [MASTER] Route to get all saved queries
    */
-  app.get("/savedQuery", verifyToken, (req, res) => {
+  app.get("/savedQuery", verifyToken, async (req, res) => {
     if (!req.user.admin) {
       return res.status(401).send({ error: "Not authorized" });
     }
 
-    let conditions;
+    let conditions = { attributes: { exclude: ["query"] } };
     if (req.query.include === "query") {
       conditions = {};
     }
 
-    return savedQueryController.findAll(conditions)
+    return savedQueryController.findAll({ ...conditions, where: await listFilter() })
       .then((savedQueries) => {
         return res.status(200).send(savedQueries);
       })

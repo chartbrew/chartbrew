@@ -164,7 +164,7 @@ class TeamController {
   }
 
   // add a new team role
-  addTeamRole(teamId, userId, roleName, projects, canExport) {
+  addTeamRole(teamId, userId, roleName, projects, canExport, transaction) {
     if (!this.isInvitableRole(roleName)) {
       return Promise.reject(new Error("Invalid invitation role"));
     }
@@ -172,20 +172,21 @@ class TeamController {
     const teamRoleObj = normalizeRoleAccess(roleName, { team_id: teamId, user_id: userId, role: roleName, projects: projects || [], canExport: canExport === true });
 
     let gRole;
-    return db.TeamRole.findOne({ where: { team_id: teamId, user_id: userId } })
+    return db.TeamRole.findOne({ where: { team_id: teamId, user_id: userId }, transaction })
       .then((teamRole) => {
         if (teamRole) {
           gRole = teamRole;
           if (teamRoles.includes(teamRole.role)) return teamRole;
 
-          return db.TeamRole.update(teamRoleObj, { where: { id: teamRole.id } });
+          return db.TeamRole.update(teamRoleObj, { where: { id: teamRole.id }, transaction });
         }
 
+        if (transaction) return db.TeamRole.create(teamRoleObj, { transaction });
         return db.TeamRole.create(teamRoleObj);
       })
       .then((role) => {
         if (!gRole) gRole = role;
-        return db.TeamRole.findByPk(gRole.id);
+        return db.TeamRole.findByPk(gRole.id, { transaction });
       })
       .catch((error) => {
         return new Promise((resolve, reject) => reject(error));

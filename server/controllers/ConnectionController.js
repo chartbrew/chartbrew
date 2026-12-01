@@ -44,8 +44,9 @@ class ConnectionController {
     this.projectController = new ProjectController();
   }
 
-  findAll() {
+  findAll(where = {}) {
     return db.Connection.findAll({
+      where,
       attributes: { exclude: ["dbName", "password", "username", "options", "port", "host", "sslCa", "sslCert", "sslKey"] },
       include: [{ model: db.OAuth, attributes: { exclude: ["refreshToken"] } }],
     })

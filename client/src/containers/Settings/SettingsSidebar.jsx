@@ -46,6 +46,10 @@ const TEAM_ITEMS = [{
   label: "Team analytics",
   path: "/settings/team/analytics",
 }, {
+  icon: LuShieldCheck,
+  label: "Single sign-on",
+  path: "/settings/team/sso",
+}, {
   icon: LuBriefcaseBusiness,
   label: "Business profile",
   path: "/settings/team/business-profile",
@@ -179,7 +183,7 @@ function SettingsSidebar() {
           className="flex gap-1 overflow-x-auto p-2 mt-2 md:flex-1 md:flex-col md:gap-4 md:overflow-y-auto md:px-3 md:py-2"
         >
           <SettingsGroup items={ACCOUNT_ITEMS} label="Account" />
-          <SettingsGroup items={canManageTeam ? TEAM_ITEMS : TEAM_ITEMS.filter((item) => item.path === "/settings/team/ai")} label="Team" />
+          <SettingsGroup items={canManageTeam ? TEAM_ITEMS.filter((item) => item.path !== "/settings/team/sso" || canAccess("teamOwner", user.id, team.TeamRoles)) : TEAM_ITEMS.filter((item) => item.path === "/settings/team/ai")} label="Team" />
           {user.admin === true ? <SettingsGroup items={PLATFORM_ITEMS} label="Platform" /> : null}
         </nav>
       </div>

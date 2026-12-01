@@ -30,7 +30,7 @@ function routes(module) {
 }
 
 function response() {
-  return { status: vi.fn().mockReturnThis(), send: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() };
+  return { set: vi.fn().mockReturnThis(), status: vi.fn().mockReturnThis(), send: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -104,7 +104,8 @@ describe("November advisory checks", () => {
   it.each(["public", "internal", "policy"])("redacts dashboard passwords with variables through %s access", async (kind) => {
     const project = db.Project.build({ id: 1, team_id: 1, public: true, passwordProtected: false });
     project.setDataValue("password", "stored-password-hash");
-    vi.spyOn(ProjectController.prototype, "getPublicDashboard").mockResolvedValue(project);
+    vi.spyOn(db.Project, "findOne").mockResolvedValue(project);
+    vi.spyOn(ProjectController.prototype, "getPublicDashboard").mockResolvedValue(db.Project.build(project.toJSON(), { raw: true }));
     vi.spyOn(ProjectController.prototype, "applyVariablesToCharts").mockImplementation(async (value) => value.toJSON());
     const policy = { id: 3, entity_type: "Project", entity_id: 1, visibility: "private", allow_params: true };
     vi.spyOn(db.SharePolicy, "findOne").mockResolvedValue(kind === "policy" ? policy : null);
@@ -113,9 +114,8 @@ describe("November advisory checks", () => {
     if (kind === "policy") query.token = jwt.sign({ sub: { type: "Project", id: "1", sharePolicyId: 3 } }, settings.encryptionKey);
     const route = routes("ProjectRoute").find((entry) => entry.path === "/project/dashboard/:brewName");
     const res = response();
-    await route.handlers.at(-1)({ params: { brewName: "test" }, query }, res);
-    expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.send.mock.calls[0][0].password).toBe("");
+    await route.handlers.at(-1)({ params: { brewName: "test" }, query, headers: {} }, res);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ password: "" }));
     expect(project.password).toBe("stored-password-hash");
   });
 });

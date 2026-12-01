@@ -3,6 +3,7 @@ const { createAdapter } = require("@socket.io/redis-adapter");
 const Redis = require("ioredis");
 const { getRedisOptions } = require("../redisConnection");
 const db = require("../models/models");
+const sso = require("./teamSso/access");
 const verifySessionToken = require("./verifySessionToken");
 
 /**
@@ -40,7 +41,12 @@ class SocketManager {
       throw new Error("Unauthorized access");
     }
 
-    const decoded = verifySessionToken(token);
+    let decoded;
+    try {
+      decoded = verifySessionToken(token);
+    } catch {
+      decoded = sso.verifyScoped(token);
+    }
 
     if (!decoded?.id) {
       throw new Error("Unauthorized access");
@@ -51,6 +57,7 @@ class SocketManager {
       throw new Error("Unauthorized access");
     }
 
+    user.socketClaims = decoded;
     return user;
   }
 
@@ -81,13 +88,8 @@ class SocketManager {
         credentials: true
       },
       transports: ["websocket", "polling"],
-      // Add connection state recovery for better resilience
       pingTimeout: 60000,
       pingInterval: 25000,
-      connectionStateRecovery: {
-        maxDisconnectionDuration: 2 * 60 * 1000, // 2 minutes
-        skipMiddlewares: true,
-      },
       path: "/socket.io"
     });
 
@@ -177,6 +179,7 @@ class SocketManager {
   }
 
   setupConnectionHandling() {
+    this.io.on("deliver-authorized", (...args) => this.emitLocalAuthorized(...args));
     this.io.on("connection", (socket) => {
       // Authentication middleware
       socket.on("authenticate", async (data) => {
@@ -185,6 +188,16 @@ class SocketManager {
 
         try {
           user = await this.authenticateToken(token);
+          if (teamId && !await this.canReceive(user.socketClaims, teamId)) throw new Error("Team access denied");
+          if (user.socketClaims.ssoTeam && !teamId) throw new Error("Select your team");
+          if (socket.userId) {
+            for (const room of socket.rooms) {
+              if (room !== socket.id) socket.leave(room);
+            }
+          }
+          // Keep the credential local to the connection that received it.
+          socket.sessionToken = token;
+          socket.data.teamId = teamId;
         } catch (error) {
           socket.emit("authenticated", { success: false, error: error.message || "Unauthorized access" });
           return;
@@ -280,11 +293,44 @@ class SocketManager {
     }
   }
 
+  async canReceive(claims, teamId) {
+    if (!claims || !teamId || (claims.exp && claims.exp * 1000 <= Date.now())) return false;
+    const member = await db.TeamRole.findOne({ where: { user_id: claims.id, team_id: teamId } });
+    if (!member) return false;
+    return sso.authorize({ route: { path: "/team/:id" }, params: { id: teamId } }, claims);
+  }
+
+  emitAuthorized(room, event, data, teamId) {
+    if (!this.io) return;
+    if (this.pubClient) this.io.serverSideEmit("deliver-authorized", room, event, data, teamId);
+    return this.emitLocalAuthorized(room, event, data, teamId);
+  }
+
+  async emitLocalAuthorized(room, event, data, teamId) {
+    if (!this.io) return;
+    try {
+      const sockets = await this.io.local.in(room).fetchSockets();
+      await Promise.all(sockets.map(async (socket) => {
+        const token = socket.sessionToken;
+        let user;
+        try {
+          user = await this.authenticateToken(token);
+        } catch {
+          return;
+        }
+        const allowed = await this.canReceive(user.socketClaims, teamId || socket.data.teamId);
+        if (allowed && socket.sessionToken === token && socket.rooms.has(room)) socket.emit(event, data);
+      }));
+    } catch (error) {
+      console.warn("Could not verify access for a live update."); // eslint-disable-line
+    }
+  }
+
   // Emit progress events for AI orchestration
   emitProgress(conversationId, event, data = {}) {
     if (!this.io) return; // Skip if not initialized
     const room = `conversation:${conversationId}`;
-    this.io.to(room).emit("ai-progress", {
+    this.emitAuthorized(room, "ai-progress", {
       conversationId,
       event,
       data,
@@ -296,14 +342,14 @@ class SocketManager {
   emitToUser(userId, event, data = {}) {
     if (!this.io) return; // Skip if not initialized
     const room = `user:${userId}`;
-    this.io.to(room).emit(event, data);
+    this.emitAuthorized(room, event, data, data.teamId);
   }
 
   // Emit to team
   emitToTeam(teamId, event, data = {}) {
     if (!this.io) return; // Skip if not initialized
     const room = `team:${teamId}`;
-    this.io.to(room).emit(event, data);
+    this.emitAuthorized(room, event, data, teamId);
   }
 
   // Get active connections count

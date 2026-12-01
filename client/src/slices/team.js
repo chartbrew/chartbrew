@@ -201,7 +201,7 @@ export const transferOwnership = createAsyncThunk(
 
 export const generateInviteUrl = createAsyncThunk(
   "team/generateInviteUrl",
-  async ({ team_id, projects, canExport, role }) => {
+  async ({ team_id, projects, canExport, role, email }) => {
     const token = getAuthToken();
     const headers = new Headers({
       "Accept": "application/json",
@@ -211,12 +211,14 @@ export const generateInviteUrl = createAsyncThunk(
     const body = JSON.stringify({
       projects,
       canExport,
+      email,
       role
     });
     
     const response = await fetch(`${API_HOST}/team/${team_id}/invite`, { method: "POST", headers, body });
     const data = await response.json();
 
+    if (data.sent) return null;
     if (!data.url) {
       throw new Error("Error generating invite url");
     }
