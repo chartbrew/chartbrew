@@ -326,6 +326,31 @@ describe("Chartbrew MCP private server", () => {
     expect((await call("run_dataset", { datasetId: dataset.id })).body.result.isError).toBe(true);
   });
 
+  it("records returned resources and counts without logging source data or searches", async () => {
+    const { call, connection, team, user, key } = await fixture();
+    const search = await call("search_workspace", { query: "no-audit-match" });
+    const preview = vi.spyOn(getSourceById("postgres").backend, "exploreReadOnly")
+      .mockResolvedValue({ rows: [{ privateColumn: "privateValue" }] });
+    const args = { operation: "preview", connectionId: connection.id, query: "private query" };
+    const read = await call("explore_data", args);
+    const foreignTeam = await db.Team.create({ name: "Other team" });
+    const foreign = await db.Connection.create({ team_id: foreignTeam.id, type: "postgres", name: "Other" });
+    const denied = await call("explore_data", { ...args, connectionId: foreign.id });
+    expect(denied.body.result.isError).toBe(true);
+    expect(preview).toHaveBeenCalledOnce();
+    const runs = await db.UpdateRun.findAll({ where: { triggerType: "mcp", apiKeyId: key.id } });
+    const summary = (response) => runs.find((run) => run.summary.requestId === response.headers["x-request-id"]).summary;
+    expect(summary(search)).toMatchObject({ ownerTeamId: team.id, resultCount: 0 });
+    expect(summary(read)).toMatchObject({ requested: { connectionId: connection.id }, ownerTeamId: team.id,
+      userId: user.id, contentKind: "sample_rows", rowCount: 1 });
+    expect(summary(denied)).toMatchObject({ requested: { connectionId: foreign.id }, errorCode: "RESOURCE_NOT_FOUND" });
+    expect(summary(denied)).not.toHaveProperty("ownerTeamId");
+    const audit = JSON.stringify(runs.map((run) => run.summary));
+    for (const privateText of ["no-audit-match", "privateColumn", "privateValue", "private query"]) {
+      expect(audit).not.toContain(privateText);
+    }
+  });
+
   it("validates source data before saving, requires explicit write scope, and audits without arguments", async () => {
     const { call, connection, project, key } = await fixture();
     const explore = vi

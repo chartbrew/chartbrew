@@ -1,3 +1,4 @@
+const { setAuditActor } = require("../modules/securityRequestAudit");
 const express = require("express");
 const rateLimit = require("express-rate-limit");
 const { Op } = require("sequelize");
@@ -93,7 +94,7 @@ module.exports = (app) => {
   app.post(
     "/oauth/revoke",
     handle(async (req, res) => {
-      await oauth.revoke(req);
+      res.locals.auditCredentialId = await oauth.revoke(req);
       res.status(200).end();
     })
   );
@@ -122,7 +123,12 @@ module.exports = (app) => {
   app.post(
     "/oauth/consent/:id",
     ...signedIn,
-    handle(async (req, res) => res.json(await oauth.consent(req.params.id, req.user.id, req.body)))
+    handle(async (req, res) => {
+      const result = await oauth.consent(req.params.id, req.user.id, req.body);
+      res.locals.auditAction = req.body.allow ? "consent_granted" : "consent_declined";
+      res.locals.auditTeamId = req.body.allow ? req.body.teamId : undefined;
+      res.json(result);
+    })
   );
   app.get(
     "/oauth/apps",
@@ -183,6 +189,7 @@ module.exports.verifyMcpAuth = async (req, res, next) => {
     });
   try {
     req.apiKeyAccess = await oauth.verifyAccess(token);
+    setAuditActor(req.apiKeyAccess.userId, req.apiKeyAccess.teamId);
     res.removeHeader("WWW-Authenticate");
     return next();
   } catch {

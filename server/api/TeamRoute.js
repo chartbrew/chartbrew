@@ -352,6 +352,7 @@ module.exports = (app) => {
         }
         return teamController.addTeamRole(teamId, req.user.id, decoded.role || "projectViewer", decoded.projects, decoded.canExport, transaction);
       });
+      res.locals.auditTeamId = role.team_id;
       if (policy?.required) return res.json({ id: role.team_id, requiresSso: true });
       const team = await teamController.findById(teamId);
       if (team.Projects) team.setDataValue("Projects", filterProjects(team.Projects, role));
@@ -425,6 +426,7 @@ module.exports = (app) => {
 
     return teamController.createApiKey(req.params.id, req.user, req.body)
       .then((apiKey) => {
+        res.locals.auditCredentialId = apiKey.id;
         return res.status(200).send(apiKey);
       })
       .catch((err) => {

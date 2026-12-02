@@ -1,3 +1,4 @@
+const { recordToolAccess } = require("./toolAccessAudit");
 const { requestChartPreview } = require("../../../apps/slack/charts");
 const { getIntegrationContext } = require("../../observations/integrationContext");
 const { requestDashboardSnapshot } = require("../../../apps/slack/dashboardSnapshot");
@@ -2832,6 +2833,8 @@ async function executeOrchestration(
         const toolName = toolCall.function.name;
         const toolArgs = JSON.parse(toolCall.function.arguments);
         if (!permittedToolNames.has(toolName)) {
+          recordToolAccess({ name: allToolDefinitions.some((tool) => tool.name === toolName) ? toolName : "unavailable",
+            teamId, userId, args: {}, outcome: "denied" });
           return {
             tool_call_id: toolCall.id,
             role: "tool",
@@ -2881,6 +2884,7 @@ async function executeOrchestration(
         try {
           serverToolCallCount += 1;
           const result = await callTool(toolName, toolArgs);
+          recordToolAccess({ name: toolName, teamId, userId, args: toolArgs, result, outcome: "tool_returned" });
           const completionCheck = await verifySavedResult({
             toolName, args: toolArgs, result, teamId, userId,
           });
@@ -2931,6 +2935,7 @@ async function executeOrchestration(
             content: JSON.stringify(result)
           };
         } catch (error) {
+          recordToolAccess({ name: toolName, teamId, userId, args: toolArgs, outcome: "failed" });
           const safeError = WORKSPACE_INTELLIGENCE_TOOLS.has(toolName)
             ? "Chartbrew could not read this workspace information"
             : sanitizeToolError(error);

@@ -442,11 +442,12 @@ async function revoke(req) {
   } else {
     id = (await db.McpOAuthRefresh.findByPk(hash(req.body.token)))?.grant_id;
   }
-  if (id)
-    await db.McpOAuthGrant.update(
-      { revokedAt: new Date() },
-      { where: { id, client_id: client.id } }
-    );
+  if (!id) return undefined;
+  const [changed] = await db.McpOAuthGrant.update(
+    { revokedAt: new Date() },
+    { where: { id, client_id: client.id, revokedAt: null } }
+  );
+  return changed ? id : undefined;
 }
 
 async function cleanupExpiredGrants({ dryRun = false } = {}) {

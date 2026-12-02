@@ -1,3 +1,4 @@
+const { setAuditActor } = require("./securityRequestAudit");
 const { createHash, timingSafeEqual } = require("crypto");
 const { Op } = require("sequelize");
 const jwt = require("jsonwebtoken");
@@ -144,6 +145,7 @@ function verifyDataApiKey(requiredScope = "data:read") {
       }
 
       req.apiKeyAccess = access;
+      setAuditActor(access.userId, access.teamId);
       await updateLastUsed(apiKey);
       return next();
     } catch (error) {

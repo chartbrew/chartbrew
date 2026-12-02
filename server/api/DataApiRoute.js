@@ -17,8 +17,8 @@ function isDataApiEnabled() {
   return process.env.CB_DATA_API_ENABLED !== "false";
 }
 
-function requestId(req, _res, next) {
-  ensureRequestId(req);
+function requestId(req, res, next) {
+  res.set("X-Request-Id", ensureRequestId(req));
   return next();
 }
 
@@ -79,6 +79,7 @@ async function auditAuthenticatedRateLimit(req) {
     datasetId: positiveAuditId(req.params.dataset_id),
     summary: {
       apiVersion: "v1",
+      userId: req.apiKeyAccess.userId,
       method: req.method,
       requestId: req.id,
     },
@@ -87,6 +88,7 @@ async function auditAuthenticatedRateLimit(req) {
     stage: "data_api",
     summary: {
       apiVersion: "v1",
+      userId: req.apiKeyAccess.userId,
       errorCode: "RATE_LIMITED",
       method: req.method,
       requestId: req.id,

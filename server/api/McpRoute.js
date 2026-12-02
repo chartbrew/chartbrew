@@ -24,7 +24,7 @@ module.exports = (app) => {
   app.all(
     "/mcp",
     (req, res, next) => {
-      ensureRequestId(req);
+      res.set("X-Request-Id", ensureRequestId(req));
       res.set("Cache-Control", "private, no-store").vary("Authorization");
       const clientHost = process.env.VITE_APP_CLIENT_HOST;
       if (
@@ -48,6 +48,14 @@ module.exports = (app) => {
     verifyMcpAuth,
     keyLimit,
     async (req, res) => {
+      const requestedTool = req.body?.method === "tools/call"
+        ? TOOLS.find((tool) => tool.name === req.body.params?.name)
+        : null;
+      if (requestedTool && !req.apiKeyAccess.scopes.includes(requestedTool.scope)) {
+        // The SDK omits this tool before it can create an UpdateRun.
+        res.locals.auditAction = "tool_scope_denied";
+        res.locals.auditTool = requestedTool.name;
+      }
       const handler = createMcpHandler(
         () => {
           const server = new McpServer({ name: "Chartbrew", version: "1.0.0" });

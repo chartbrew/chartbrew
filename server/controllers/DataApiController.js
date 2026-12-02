@@ -36,6 +36,8 @@ const {
 } = require("../visualization/preparedData");
 const { filterDatasetResult } = require("../visualization/filterDatasets");
 
+const { dataResult } = require("../modules/accessSummary");
+
 function requestCounts(req) {
   return {
     filterCount: Array.isArray(req.body?.filters) ? req.body.filters.length : 0,
@@ -70,13 +72,15 @@ class DataApiController {
       triggerType: "data_api",
       entityType: `${resourceType}_data`,
       status: "running",
-      apiKeyId: req.apiKeyAccess.apiKeyId,
+      apiKeyId: req.apiKeyAccess.oauthGrantId ? null : req.apiKeyAccess.apiKeyId,
       teamId: req.apiKeyAccess.teamId,
       projectId: identifiers.projectId || null,
       chartId: identifiers.chartId || null,
       datasetId: identifiers.datasetId || null,
       summary: {
         apiVersion: "v1",
+        userId: req.apiKeyAccess.userId,
+        oauthGrantId: req.apiKeyAccess.oauthGrantId,
         method: req.method,
         refresh: req.body?.refresh === true,
         requestId: req.id,
@@ -111,6 +115,10 @@ class DataApiController {
         status: "success",
         summary: {
           apiVersion: "v1",
+          userId: req.apiKeyAccess.userId,
+          oauthGrantId: req.apiKeyAccess.oauthGrantId,
+          ownerTeamId: req.apiKeyAccess.teamId,
+          ...(response.notModified ? { contentKind: "not_modified", rowCount: 0 } : dataResult(resourceType, response.body)),
           dataStale: Boolean(response.stale),
           durationMs: Date.now() - startedAt,
           errorCode: null,
@@ -138,6 +146,8 @@ class DataApiController {
         stage: "data_api",
         summary: {
           apiVersion: "v1",
+          userId: req.apiKeyAccess.userId,
+          oauthGrantId: req.apiKeyAccess.oauthGrantId,
           durationMs: Date.now() - startedAt,
           errorCode: safeError.code,
           filterCount: requestCounts(req).filterCount,

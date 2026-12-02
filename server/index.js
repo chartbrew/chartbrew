@@ -65,7 +65,10 @@ fs.mkdir(".cache", () => { });
 fs.mkdir(uploadsDirectory, { recursive: true }, () => { });
 fs.mkdir(path.join(uploadsDirectory, "snapshots"), { recursive: true }, () => { });
 
+const { securityRequestAudit } = require("./modules/securityRequestAudit");
+
 const app = express();
+app.use(securityRequestAudit);
 app.settings = settings;
 
 app.set("trust proxy", 1);

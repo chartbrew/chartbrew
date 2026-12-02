@@ -16,6 +16,7 @@ const createTemporaryChart = require("../ai/orchestrator/tools/createTemporaryCh
 const readChartResults = require("../ai/orchestrator/tools/readChartResults");
 const { listDashboardFilters, setDashboardFilter, deleteDashboardFilter } = require("../ai/orchestrator/tools/dashboardFilters");
 const { verifySavedResult } = require("../ai/orchestrator/runtime/completionCheck");
+const { requestedResources, toolResult } = require("../accessSummary");
 const { TOOLS } = require("./tools");
 const { getFieldValue, selectRows } = require("../../visualization/fieldPath");
 const { getDataRecovery } = require("../dataRecovery");
@@ -394,6 +395,8 @@ async function executeMcpTool(req, name, args) {
   const definition = TOOLS.find((item) => item.name === name);
   const summary = {
     tool: name,
+    requested: requestedResources(args),
+    operation: name === "explore_data" && ["inspect", "preview", "save"].includes(args.operation) ? args.operation : undefined,
     requestId: req.id,
     userId: access.userId,
     oauthGrantId: access.oauthGrantId,
@@ -415,8 +418,17 @@ async function executeMcpTool(req, name, args) {
       structuredContent: { result },
     };
     if (image) response.content.push(image);
-    serializeDataApiResponse(response);
-    await completeRun(trace, { status: "success", summary });
+    const { bytes } = serializeDataApiResponse(response);
+    await completeRun(trace, {
+      status: "success",
+      summary: {
+        ...summary,
+        ownerTeamId: access.teamId,
+        outcome: ["saved", "partial", "unsupported", "not_saved", "not_created", "invalid", "preview", "needs_structured_data", "ok"].includes(result.status) ? result.status : "complete",
+        responseBytes: bytes,
+        ...toolResult(name, result, image),
+      },
+    });
     return response;
   } catch (error) {
     const recovery = getDataRecovery(error);

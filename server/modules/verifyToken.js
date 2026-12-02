@@ -1,3 +1,4 @@
+const { setAuditActor } = require("./securityRequestAudit");
 const db = require("../models/models");
 const sso = require("./teamSso/access");
 const userResponse = require("./userResponse");
@@ -83,6 +84,7 @@ async function verifyToken(req, res, next, failureHandler = null, options = {}) 
         userObj.PinnedDashboards = await sso.visiblePins(userObj.PinnedDashboards, decoded.ssoTeam);
 
         req.user = userObj;
+        setAuditActor(user.id);
         return next();
       })
       .catch((error) => {
