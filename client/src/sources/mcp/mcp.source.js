@@ -19,6 +19,8 @@ import attioLogoDark from "./assets/attio-dark.svg";
 import todoistLogo from "./assets/todoist.svg";
 import motherduckLogo from "./assets/motherduck.svg";
 import honeycombLogo from "./assets/honeycomb.svg";
+import logbrewLogoLight from "./assets/logbrew-light.svg";
+import logbrewLogoDark from "./assets/logbrew-dark.svg";
 
 const mcpSource = {
   id: "mcp",
@@ -41,6 +43,7 @@ const mcpSource = {
     attio: { name: "Attio", assets: { lightLogo: attioLogoLight, darkLogo: attioLogoDark } },
     motherduck: { name: "MotherDuck", assets: { lightLogo: motherduckLogo, darkLogo: motherduckLogo } },
     honeycomb: { name: "Honeycomb", assets: { lightLogo: honeycombLogo, darkLogo: honeycombLogo } },
+    logbrew: { name: "LogBrew", assets: { lightLogo: logbrewLogoLight, darkLogo: logbrewLogoDark } },
     todoist: { name: "Todoist", assets: { lightLogo: todoistLogo, darkLogo: todoistLogo } },
   },
   showNewBadge: true,
