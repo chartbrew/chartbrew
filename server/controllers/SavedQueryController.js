@@ -14,7 +14,7 @@ class SavedQueryController {
   findById(id) {
     return db.SavedQuery.findOne({
       where: { id },
-      include: [{ model: db.User }],
+      include: [{ model: db.User, attributes: ["id", "name", "icon"] }],
     })
       .then((savedQuery) => {
         if (!savedQuery) {
@@ -30,7 +30,7 @@ class SavedQueryController {
   findByIdAndTeam(id, teamId) {
     return db.SavedQuery.findOne({
       where: { id, team_id: teamId },
-      include: [{ model: db.User }],
+      include: [{ model: db.User, attributes: ["id", "name", "icon"] }],
     })
       .then((savedQuery) => {
         if (!savedQuery) {
@@ -46,7 +46,7 @@ class SavedQueryController {
   findByTeam(teamId, type) {
     return db.SavedQuery.findAll({
       where: { team_id: teamId, type },
-      include: [{ model: db.User }],
+      include: [{ model: db.User, attributes: ["id", "name", "icon"] }],
     })
       .then((savedQueries) => {
         return savedQueries;
