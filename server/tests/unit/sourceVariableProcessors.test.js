@@ -69,6 +69,23 @@ describe("source-owned variable processors", () => {
     );
   });
 
+  it("keeps placeholder text in SQL and MongoDB values at its original position", () => {
+    const mongo = require("../../sources/plugins/mongodb/mongodb.protocol");
+    const variables = { label: "{{region}}" };
+    const VariableBindings = [
+      { name: "label", type: "string" },
+      { name: "region", type: "string", default_value: "West" },
+    ];
+    const sql = applySqlVariables({ query: "SELECT '{{label}}', {{region}}", VariableBindings }, variables);
+    expect(sql.processedQuery).toBe("SELECT '{{region}}', 'West'");
+
+    const result = mongo.applyVariables({
+      dataRequest: { query: "db.labels.find({label: '{{label}}', region: {{region}}})", VariableBindings },
+      variables,
+    });
+    expect(result.processedQuery).toBe("db.labels.find({label: \"{{region}}\", region: \"West\"})");
+  });
+
   it("escapes backslashes in SQL string variables when requested", () => {
     const dataRequest = {
       query: "select * from users where name = {{name}}",

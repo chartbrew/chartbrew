@@ -42,7 +42,7 @@ function loadApiProtocolWithSafeRequest(safeRequestMock) {
   };
 }
 
-describe("API protocol pagination", () => {
+describe("API protocol requests", () => {
   beforeEach(() => {
     const execution = require("../../modules/sourceExecution");
     vi.spyOn(execution, "runSourceExecution").mockImplementation((_options, operation) => operation());
@@ -51,6 +51,53 @@ describe("API protocol pagination", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it("renders original query parameters once and keeps inserted braces and URL delimiters", async () => {
+    const safeRequestMock = vi.fn().mockResolvedValue({ statusCode: 200, body: "[]" });
+    const { apiProtocol, restore } = loadApiProtocolWithSafeRequest(safeRequestMock);
+    vi.spyOn(require("../../controllers/DataRequestCacheController"), "create").mockResolvedValue({});
+
+    try {
+      await apiProtocol.runDataRequest({
+        connection: { getApiUrl: () => "https://example.test" },
+        dataRequest: {
+          route: "{{path}}?q={{label}}/%7B%7Bregion%7D%7D&q={{start_date}}&{{key}}={{literalDate}}",
+          variables: {
+            startDate: { value: "2026-12-01" }, endDate: { value: "2026-12-07" }, dateFormat: { value: "YYYY-MM-DD" },
+          },
+          VariableBindings: [{ name: "region", default_value: "West" }],
+        },
+        variables: { path: "/West", label: "{{region}}&x=1", key: "label", literalDate: "{{start_date}}" },
+      });
+
+      expect(safeRequestMock.mock.calls[0][0]).toMatchObject({
+        url: "https://example.test/West",
+        qs: { q: ["{{region}}&x=1/West", "2026-12-01"], label: "{{start_date}}" },
+      });
+    } finally {
+      restore();
+    }
+  });
+
+  it("omits unavailable date parameters and preserves date text supplied by a variable", async () => {
+    const safeRequestMock = vi.fn().mockResolvedValue({ statusCode: 200, body: "[]" });
+    const { apiProtocol, restore } = loadApiProtocolWithSafeRequest(safeRequestMock);
+    vi.spyOn(require("../../controllers/DataRequestCacheController"), "create").mockResolvedValue({});
+
+    try {
+      await apiProtocol.runDataRequest({
+        connection: { getApiUrl: () => "https://example.test/orders?date=%7B%7Bstart_date%7D%7D&label={{label}}" },
+        dataRequest: { VariableBindings: [{ name: "label", default_value: "{{end_date}}" }] },
+      });
+      expect(safeRequestMock.mock.calls[0][0]).toMatchObject({
+        url: "https://example.test/orders",
+        qs: { label: "{{end_date}}" },
+      });
+      expect(safeRequestMock.mock.calls[0][0].qs).not.toHaveProperty("date");
+    } finally {
+      restore();
+    }
   });
 
   it("wraps Stripe paginated responses in the standard data request response shape", async () => {

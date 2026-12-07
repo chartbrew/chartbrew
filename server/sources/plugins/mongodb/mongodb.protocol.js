@@ -11,6 +11,7 @@ const { generateMongoQuery } = require("../../../modules/ai/generateMongoQuery")
 const updateMongoSchemaWorker = require("../../../crons/workers/updateMongoSchema");
 const { getQueueOptions } = require("../../../redisConnection");
 const { serializeResponsePreview } = require("../../../modules/updateAudit");
+const { getReplacementValue, replaceVariablePlaceholders } = require("../../shared/variables/stringVariables");
 const {
   checkAndGetCache,
   completeConnectorAudit,
@@ -89,145 +90,26 @@ function serializeMongoString(value) {
     .replace(/\u2029/g, "\\u2029");
 }
 
-function getStringReplacement(variable, value) {
-  if (variable.isAlreadyQuoted) {
-    return {
-      target: `${variable.quoteCharacter}${variable.placeholder}${variable.quoteCharacter}`,
-      value: serializeMongoString(value),
-    };
-  }
-
-  return {
-    target: variable.placeholder,
-    value: serializeMongoString(value),
-  };
-}
-
 function applyMongoVariables(dataRequest, variables = {}) {
-  const originalDataRequest = dataRequest;
+  const { query, VariableBindings } = dataRequest;
+  if (!query || !VariableBindings?.length) return { dataRequest, processedQuery: query };
 
-  if (!originalDataRequest.query
-    || !originalDataRequest.VariableBindings
-    || originalDataRequest.VariableBindings.length === 0
-  ) {
-    return {
-      dataRequest: originalDataRequest,
-      processedQuery: originalDataRequest.query,
-    };
-  }
-
-  let processedQuery = originalDataRequest.query;
-  const variableRegex = /\{\{([^}]+)\}\}/g;
-  let match;
-  const foundVariables = [];
-
-  // oxlint-disable-next-line no-cond-assign
-  while ((match = variableRegex.exec(processedQuery)) !== null) {
-    const variableName = match[1].trim();
-    const startIndex = match.index;
-    const endIndex = match.index + match[0].length;
-    const beforeChar = startIndex > 0 ? processedQuery[startIndex - 1] : "";
-    const afterChar = endIndex < processedQuery.length ? processedQuery[endIndex] : "";
-    const isAlreadyQuoted = (beforeChar === "'" && afterChar === "'")
-      || (beforeChar === "\"" && afterChar === "\"");
-
-    foundVariables.push({
-      placeholder: match[0],
-      name: variableName,
-      isAlreadyQuoted,
-      quoteCharacter: isAlreadyQuoted ? beforeChar : null,
-    });
-  }
-
-  foundVariables.forEach((variable) => {
-    const binding = originalDataRequest.VariableBindings.find((vb) => vb.name === variable.name);
-    const runtimeValue = variables[variable.name];
-    const hasRuntimeValue = runtimeValue !== null && runtimeValue !== undefined && runtimeValue !== "";
-    const hasDefaultValue = binding?.default_value !== null
-      && binding?.default_value !== undefined
-      && binding?.default_value !== "";
-
-    if (hasRuntimeValue) {
-      let replacementValue = runtimeValue;
-      let replacementTarget = variable.placeholder;
-
-      if (binding?.type) {
-        switch (binding.type) {
-          case "string": {
-            const replacement = getStringReplacement(variable, runtimeValue);
-            replacementTarget = replacement.target;
-            replacementValue = replacement.value;
-            break;
-          }
-          case "number":
-            replacementValue = Number.isNaN(Number(runtimeValue)) ? "0" : Number(runtimeValue);
-            break;
-          case "boolean":
-            replacementValue = (runtimeValue === "true" || runtimeValue === true) ? "true" : "false";
-            break;
-          case "date": {
-            const replacement = getStringReplacement(variable, runtimeValue);
-            replacementTarget = replacement.target;
-            replacementValue = replacement.value;
-            break;
-          }
-          default: {
-            const replacement = getStringReplacement(variable, runtimeValue);
-            replacementTarget = replacement.target;
-            replacementValue = replacement.value;
-          }
-        }
-      } else {
-        const replacement = getStringReplacement(variable, runtimeValue);
-        replacementTarget = replacement.target;
-        replacementValue = replacement.value;
-      }
-
-      processedQuery = processedQuery.replace(replacementTarget, replacementValue);
-    } else if (hasDefaultValue && binding) {
-      let replacementValue = binding.default_value;
-      let replacementTarget = variable.placeholder;
-
-      switch (binding.type) {
-        case "string": {
-          const replacement = getStringReplacement(variable, binding.default_value);
-          replacementTarget = replacement.target;
-          replacementValue = replacement.value;
-          break;
-        }
+  const processedQuery = replaceVariablePlaceholders(query, ({ name }, quote) => {
+    const formatted = getReplacementValue(dataRequest, variables, name, (value, binding) => {
+      switch (binding?.type) {
         case "number":
-          replacementValue = Number.isNaN(Number(binding.default_value)) ? "0" : Number(binding.default_value);
-          break;
+          return quote + (Number(value) || 0) + quote;
         case "boolean":
-          replacementValue = binding.default_value === "true" || binding.default_value === true ? "true" : "false";
-          break;
-        case "date": {
-          const replacement = getStringReplacement(variable, binding.default_value);
-          replacementTarget = replacement.target;
-          replacementValue = replacement.value;
-          break;
-        }
-        default: {
-          const replacement = getStringReplacement(variable, binding.default_value);
-          replacementTarget = replacement.target;
-          replacementValue = replacement.value;
-        }
+          return quote + (value === true || value === "true") + quote;
+        default:
+          return serializeMongoString(value);
       }
+    });
 
-      processedQuery = processedQuery.replace(replacementTarget, replacementValue);
-    } else {
-      if (binding?.required) {
-        throw new Error(`Required variable '${variable.name}' has no value provided and no default value`);
-      }
+    return formatted || (quote || "\"").repeat(2);
+  }, true);
 
-      processedQuery = processedQuery.replace(variable.placeholder, variable.isAlreadyQuoted ? "" : "\"\"");
-    }
-  });
-
-  return {
-    dataRequest: originalDataRequest,
-    processedQuery,
-  };
+  return { dataRequest, processedQuery };
 }
 
 async function closeMongoConnection(mongoConnection) {

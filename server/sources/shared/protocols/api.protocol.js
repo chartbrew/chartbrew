@@ -8,7 +8,8 @@ const paginateRequests = require("../../../modules/paginateRequests");
 const safeRequest = require("../../../modules/safeRequest");
 const determineType = require("../../../modules/determineType");
 const drCacheController = require("../../../controllers/DataRequestCacheController");
-const { applyApiVariables } = require("./api.variables");
+const { applyApiVariables, convertApiVariableValue } = require("./api.variables");
+const { getReplacementValue, replaceVariablePlaceholders } = require("../variables/stringVariables");
 const { buildChartRuntimeContext } = require("../../../modules/chartRuntimeFilters");
 const {
   sanitizeSnippet,
@@ -221,6 +222,68 @@ async function previewDataRequest({
   });
 }
 
+async function getQueryDates({ chartId, filters, variables, timezone, dataRequest }) {
+  const chart = chartId == null ? null : await db.Chart.findByPk(chartId);
+  const range = chart && buildChartRuntimeContext(chart, filters, variables, timezone).effectiveDateRange;
+  if (range) {
+    return {
+      start_date: range.startDate?.format(chart.dateVarsFormat || ""),
+      end_date: range.endDate?.format(chart.dateVarsFormat || ""),
+    };
+  }
+
+  const dates = dataRequest.variables;
+  if (!dates?.startDate?.value || !dates?.endDate?.value) return {};
+  const asMoment = getMomentObj(timezone);
+  const format = dates.dateFormat?.value || "";
+  return {
+    start_date: asMoment(dates.startDate.value).format(format),
+    end_date: asMoment(dates.endDate.value).format(format),
+  };
+}
+
+async function buildQueryParams(query, context) {
+  const { dataRequest, variables } = context;
+  const entries = Object.entries(querystring.parse(query));
+  const hasDates = entries.some(([, values]) => [values].flat().some((value) => (
+    value.includes("{{start_date}}") || value.includes("{{end_date}}")
+  )));
+  const dates = hasDates ? await getQueryDates(context) : {};
+  const params = Object.create(null);
+
+  function render(value, dateValues = {}) {
+    return replaceVariablePlaceholders(value, ({ name, placeholder }) => {
+      if (name === "start_date" || name === "end_date") {
+        if (placeholder === `{{${name}}}`) return dateValues[name] ?? placeholder;
+        return placeholder;
+      }
+      if (!dataRequest.VariableBindings?.length) return placeholder;
+      return getReplacementValue(dataRequest, variables, name, convertApiVariableValue);
+    });
+  }
+
+  for (const [key, values] of entries) {
+    const name = render(key);
+    for (const value of [values].flat()) {
+      if ((value === "{{start_date}}" && !dates.start_date) || (value === "{{end_date}}" && !dates.end_date)) {
+        // oxlint-disable-next-line no-continue
+        continue;
+      }
+      const rendered = render(value, dates);
+      if (!Object.hasOwn(params, name)) params[name] = rendered;
+      else if (Array.isArray(params[name])) params[name].push(rendered);
+      else params[name] = [params[name], rendered];
+    }
+  }
+
+  return params;
+}
+
+function appendRoute(base, route) {
+  if (!route || route.startsWith("/") || route.startsWith("?")) return base + route;
+  return `${base}/${route}`;
+}
+
 async function runDataRequest({
   connection,
   dataRequest,
@@ -245,201 +308,22 @@ async function runDataRequest({
 
   const limit = dataRequest.itemsLimit
     ? parseInt(dataRequest.itemsLimit, 10) : 0;
-  const { variables: requestVariables } = dataRequest;
   const savedConnection = await getSavedConnection(connection);
   const policyContext = buildApiPolicyContext("api_request_run", savedConnection);
 
   try {
-    let processedRoute = dataRequest.route || "";
-    let processedHeaders = dataRequest.headers || {};
-    let processedBody = dataRequest.body || "";
-
-    const result = applyApiVariables(dataRequest, variables);
-    processedRoute = result.processedRoute || processedRoute;
-    processedHeaders = result.processedHeaders || processedHeaders;
-    processedBody = result.processedBody || processedBody;
-
-    let tempUrl = savedConnection.getApiUrl(savedConnection);
-    let route = processedRoute;
-    if (route && (route[0] !== "/" && route[0] !== "?")) {
-      route = `/${route}`;
-    }
-
-    tempUrl += route;
-
-    const queryParams = querystring.parse(tempUrl.split("?")[1]);
-
-    if (queryParams && Object.keys(queryParams).length > 0) {
-      if (dataRequest.VariableBindings && dataRequest.VariableBindings.length > 0) {
-        for (const q of Object.keys(queryParams)) {
-          const paramValue = queryParams[q];
-          if (typeof paramValue === "string") {
-            let processedValue = paramValue;
-            const variableMatches = [...paramValue.matchAll(/\{\{([^}]+)\}\}/g)];
-
-            for (const match of variableMatches) {
-              const variableName = match[1].trim();
-
-              if (variableName === "start_date" || variableName === "end_date") {
-                // oxlint-disable-next-line no-continue
-                continue;
-              }
-
-              const binding = dataRequest.VariableBindings
-                .find((vb) => vb.name === variableName);
-              const runtimeValue = variables[variableName];
-              const hasRuntimeValue = runtimeValue !== null
-                && runtimeValue !== undefined && runtimeValue !== "";
-              const hasDefaultValue = binding?.default_value !== null
-                && binding?.default_value !== undefined
-                && binding?.default_value !== "";
-
-              if (hasRuntimeValue) {
-                let replacementValue = runtimeValue;
-
-                if (binding?.type) {
-                  switch (binding.type) {
-                    case "number":
-                      replacementValue = Number.isNaN(Number(runtimeValue))
-                        ? "0" : String(runtimeValue);
-                      break;
-                    case "boolean":
-                      replacementValue = (runtimeValue === "true" || runtimeValue === true)
-                        ? "true" : "false";
-                      break;
-                    default:
-                      replacementValue = String(runtimeValue);
-                  }
-                } else {
-                  replacementValue = String(runtimeValue);
-                }
-
-                processedValue = processedValue.replace(match[0], replacementValue);
-              } else if (hasDefaultValue && binding) {
-                let replacementValue = binding.default_value;
-
-                if (binding.type) {
-                  switch (binding.type) {
-                    case "number":
-                      replacementValue = Number.isNaN(Number(binding.default_value))
-                        ? "0" : String(binding.default_value);
-                      break;
-                    case "boolean":
-                      replacementValue = binding.default_value === "true"
-                        || binding.default_value === true ? "true" : "false";
-                      break;
-                    default:
-                      replacementValue = String(binding.default_value);
-                  }
-                } else {
-                  replacementValue = String(binding.default_value);
-                }
-
-                processedValue = processedValue.replace(match[0], replacementValue);
-              } else {
-                if (binding?.required) {
-                  throw new Error(`Required variable '${variableName}' has no value provided and no default value`);
-                }
-
-                processedValue = processedValue.replace(match[0], "");
-              }
-            }
-
-            queryParams[q] = processedValue;
-          }
-        }
-      }
-
-      const keysFound = {};
-      Object.keys(queryParams).forEach((q) => {
-        const paramValue = queryParams[q];
-        if (paramValue === "{{start_date}}") {
-          keysFound[q] = { type: "startDate", format: "single" };
-        } else if (paramValue === "{{end_date}}") {
-          keysFound[q] = { type: "endDate", format: "single" };
-        } else if (typeof paramValue === "string") {
-          const startDateMatch = paramValue.match(/{{start_date}}/);
-          const endDateMatch = paramValue.match(/{{end_date}}/);
-          if (startDateMatch || endDateMatch) {
-            keysFound[q] = {
-              type: "combined",
-              hasStartDate: !!startDateMatch,
-              hasEndDate: !!endDateMatch,
-              originalValue: paramValue
-            };
-          }
-        }
-      });
-
-      if (Object.keys(keysFound).length > 0) {
-        const chart = await db.Chart.findByPk(chartId);
-        const runtimeContext = chart
-          ? buildChartRuntimeContext(chart, filters, variables, timezone)
-          : null;
-        const effectiveDateRange = runtimeContext?.effectiveDateRange;
-
-        if (chart && effectiveDateRange) {
-          Object.keys(keysFound).forEach((q) => {
-            const value = keysFound[q];
-            const startDate = effectiveDateRange.startDate;
-            const endDate = effectiveDateRange.endDate;
-
-            if (value.format === "single") {
-              if (value.type === "startDate" && startDate) {
-                queryParams[q] = startDate.format(chart.dateVarsFormat || "");
-              } else if (value.type === "endDate" && endDate) {
-                queryParams[q] = endDate.format(chart.dateVarsFormat || "");
-              }
-            } else if (value.type === "combined") {
-              let formattedValue = value.originalValue;
-              if (value.hasStartDate && startDate) {
-                formattedValue = formattedValue.replace(/{{start_date}}/g, startDate.format(chart.dateVarsFormat || ""));
-              }
-              if (value.hasEndDate && endDate) {
-                formattedValue = formattedValue.replace(/{{end_date}}/g, endDate.format(chart.dateVarsFormat || ""));
-              }
-              queryParams[q] = formattedValue;
-            }
-          });
-        } else if (requestVariables?.startDate?.value && requestVariables?.endDate?.value) {
-          Object.keys(keysFound).forEach((q) => {
-            const value = keysFound[q];
-            const startDate = getMomentObj(timezone)(requestVariables.startDate.value);
-            const endDate = getMomentObj(timezone)(requestVariables.endDate.value);
-
-            if (value.format === "single") {
-              if (value.type === "startDate" && startDate) {
-                queryParams[q] = startDate.format(requestVariables.dateFormat?.value || "");
-              } else if (value.type === "endDate" && endDate) {
-                queryParams[q] = endDate.format(requestVariables.dateFormat?.value || "");
-              }
-            } else if (value.type === "combined") {
-              let formattedValue = value.originalValue;
-              if (value.hasStartDate && startDate) {
-                formattedValue = formattedValue.replace(/{{start_date}}/g, startDate.format(requestVariables.dateFormat?.value || ""));
-              }
-              if (value.hasEndDate && endDate) {
-                formattedValue = formattedValue.replace(/{{end_date}}/g, endDate.format(requestVariables.dateFormat?.value || ""));
-              }
-              queryParams[q] = formattedValue;
-            }
-          });
-        }
-      }
-    }
-
-    let url = tempUrl;
-    if (url.indexOf("?") > -1) {
-      url = tempUrl.substring(0, tempUrl.indexOf("?"));
-    }
-
-    if (queryParams && Object.keys(queryParams).length > 0) {
-      Object.keys(queryParams).forEach((q) => {
-        if (queryParams[q] === "{{start_date}}" || queryParams[q] === "{{end_date}}") {
-          delete queryParams[q];
-        }
-      });
-    }
+    const baseUrl = savedConnection.getApiUrl(savedConnection);
+    const route = dataRequest.route || "";
+    const basePath = baseUrl.split("?")[0];
+    const baseQuery = baseUrl.slice(basePath.length);
+    const template = baseQuery ? appendRoute(baseQuery, route) : route;
+    const queryStart = template.indexOf("?");
+    const path = queryStart === -1 ? template : template.slice(0, queryStart);
+    const { processedRoute, processedHeaders, processedBody } = applyApiVariables(dataRequest, variables, path);
+    const url = appendRoute(basePath, processedRoute);
+    const queryParams = await buildQueryParams(queryStart === -1 ? "" : template.slice(queryStart + 1), {
+      dataRequest, chartId, filters, variables, timezone,
+    });
 
     const options = {
       url,

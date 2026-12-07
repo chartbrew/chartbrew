@@ -15,7 +15,7 @@ function convertApiVariableValue(value, binding) {
   }
 }
 
-function applyApiVariables(dataRequest, variables = {}) {
+function applyApiVariables(dataRequest, variables = {}, route = dataRequest.route) {
   const originalDataRequest = dataRequest;
 
   if (!originalDataRequest.VariableBindings
@@ -23,7 +23,7 @@ function applyApiVariables(dataRequest, variables = {}) {
   ) {
     return {
       dataRequest: originalDataRequest,
-      processedRoute: originalDataRequest.route,
+      processedRoute: route,
       processedHeaders: originalDataRequest.headers,
       processedBody: originalDataRequest.body,
     };
@@ -37,7 +37,7 @@ function applyApiVariables(dataRequest, variables = {}) {
     skipVariables: ["start_date", "end_date"],
   });
 
-  const processedRoute = processApiString(originalDataRequest.route);
+  const processedRoute = processApiString(route);
 
   let processedHeaders = originalDataRequest.headers;
   if (processedHeaders && typeof processedHeaders === "object") {
