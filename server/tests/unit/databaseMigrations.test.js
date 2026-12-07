@@ -1,6 +1,7 @@
 import {
   describe, expect, it, vi
 } from "vitest";
+import { DataTypes, Sequelize } from "sequelize";
 import { createRequire } from "module";
 
 const require = createRequire(import.meta.url);
@@ -11,6 +12,32 @@ const repairMigration = require(
 const historyScopeMigration = require("../../models/migrations/20261029100000-add-ai-message-access-scope.js");
 
 describe("database migrations", () => {
+  it("resumes an interrupted two-factor migration and preserves existing attempts", async () => {
+    const migration = require("../../models/migrations/20261207090000-two-factor-login-attempts.js");
+    const sequelize = new Sequelize({ dialect: "sqlite", storage: ":memory:", logging: false });
+    const queryInterface = sequelize.getQueryInterface();
+
+    try {
+      await queryInterface.createTable("User", {
+        id: { type: DataTypes.INTEGER, primaryKey: true },
+        twoFactorChallenge: { type: DataTypes.UUID },
+        twoFactorAttempts: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+      });
+      await queryInterface.bulkInsert("User", [{ id: 1, twoFactorAttempts: 3 }]);
+
+      await migration.up(queryInterface);
+      await migration.up(queryInterface);
+      const [users] = await sequelize.query("SELECT * FROM User");
+      expect(users).toEqual([{ id: 1, twoFactorChallenge: null, twoFactorAttempts: 3, twoFactorAttemptWindow: null }]);
+
+      await queryInterface.removeColumn("User", "twoFactorAttemptWindow");
+      await migration.down(queryInterface);
+      expect(Object.keys(await queryInterface.describeTable("User"))).toEqual(["id"]);
+    } finally {
+      await sequelize.close();
+    }
+  });
+
   it("adds a nullable history scope without assigning access to old messages", async () => {
     const queryInterface = {
       addColumn: vi.fn().mockResolvedValue(),

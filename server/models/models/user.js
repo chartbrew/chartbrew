@@ -64,6 +64,17 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: false,
       defaultValue: 0,
     },
+    twoFactorChallenge: {
+      type: DataTypes.UUID,
+    },
+    twoFactorAttempts: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+    },
+    twoFactorAttemptWindow: {
+      type: DataTypes.DATE,
+    },
     tutorials: {
       type: DataTypes.TEXT,
       allowNull: false,

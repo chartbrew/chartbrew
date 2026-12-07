@@ -88,9 +88,9 @@ async function freshAccount(body) {
     const account = await controller.login(body.email, body.password);
     if (!account.method_id) return account;
     if (!body.otp) fail("Enter your two-factor code.", 401);
-    await controller.validate2FaLogin(account.user_id, account.method_id, body.otp);
-    return await db.User.findByPk(account.user_id);
-  } catch {
+    return await controller.validate2FaLogin(account.user_id, account.method_id, body.otp, account.challenge);
+  } catch (error) {
+    if (error.message === "429") return fail("Too many attempts. Wait one minute, then try again.", 429);
     return fail("Check your email, password, and two-factor code.", 401);
   }
 }

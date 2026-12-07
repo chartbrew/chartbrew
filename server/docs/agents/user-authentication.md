@@ -18,7 +18,8 @@ This document covers all authentication and user management flows in Chartbrew.
   - bcrypt passwords (`$2a$`, `$2b$`, `$2y$`)
   - legacy `simplecrypt` passwords (auto-migrated to bcrypt on successful login)
 - If 2FA is enabled for the user, the route returns a **2FA challenge** payload instead of a token:
-  - `{ user_id, method_id, method }`
+  - `{ user_id, method_id, method, challenge }`
+  - The challenge expires after five minutes. It is bound to the user, method, and session version. A new password login replaces the previous challenge.
 
 ## Token Verification
 
@@ -32,9 +33,15 @@ This document covers all authentication and user management flows in Chartbrew.
 
 - **2FA challenge** happens via `POST /user/login` (see above)
 - **Validate 2FA login**: `POST /user/:id/2fa/:method_id/login`
-  - Calls `UserController.validate2FaLogin(userId, methodId, token)`
+  - Accepts `{ token, challenge }` and calls `UserController.validate2FaLogin(userId, methodId, token, challenge)`
+  - Reads the method ID from the path and requires an enabled method owned by that user.
+  - Allows five attempts per account in a one-minute window. The database stores the counter, so a changed client IP, new password challenge, or another server process cannot reset it.
+  - Locks the user row during verification. Failed attempts are saved. A successful check consumes the challenge and, if used, the backup code.
+  - Returns 401 for an incorrect code or expired challenge, and 429 when the account limit is reached.
   - On success, issues a normal tokenized user response
-  - Implementation note: the route currently reads `method_id` from the **request body** (`req.body.method_id`), even though `:method_id` is also present in the path.
+  - Team SSO account verification uses the same challenge and attempt limit after its password check.
+
+Apply the migration with `cd server && npm run db:migrate`. Rebuild the client with `cd client && npm run build`, then restart the API. Deploy the API and client changes together. No new environment variables are required.
 
 ## Password Reset Flow
 

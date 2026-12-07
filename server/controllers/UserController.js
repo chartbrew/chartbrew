@@ -3,6 +3,7 @@ const simplecrypt = require("simplecrypt");
 const { v4: uuid } = require("uuid");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcrypt");
+const { timingSafeEqual } = require("crypto");
 const { TOTP } = require("otpauth");
 const QRCode = require("qrcode");
 const { Op } = require("sequelize");
@@ -292,9 +293,28 @@ class UserController {
       });
 
       if (user2FA?.id) {
-        return new Promise((resolve) => resolve({
+        const nonce = uuid();
+        const [updated] = await db.User.update({ twoFactorChallenge: nonce }, {
+          where: { id: foundUser.id, sessionVersion: foundUser.sessionVersion },
+        });
+        if (!updated) throw new Error(401);
+
+        const challenge = jwt.sign({
+          tokenType: "two-factor-login",
+          id: foundUser.id,
+          methodId: user2FA.id,
+          sessionVersion: foundUser.sessionVersion,
+          nonce,
+        }, settings.encryptionKey, {
+          algorithm: "HS256",
+          audience: "two-factor-login",
+          expiresIn: 300,
+        });
+
+        return {
           user_id: foundUser.id, method_id: user2FA.id, method: user2FA.method,
-        }));
+          challenge,
+        };
       }
 
       return foundUser;
@@ -303,50 +323,90 @@ class UserController {
     }
   }
 
-  async validate2FaLogin(userId, methodId, token) {
-    const user2FA = await db.User2fa.findByPk(methodId);
-
-    if (`${user2FA.user_id}` !== `${userId}`) {
-      return new Promise((resolve, reject) => reject({ error: "User mismatch" }));
+  async validate2FaLogin(userId, methodId, token, challenge) {
+    let claims;
+    try {
+      claims = jwt.verify(challenge, settings.encryptionKey, {
+        algorithms: ["HS256"], audience: "two-factor-login",
+      });
+    } catch {
+      throw new Error("2FA_CHALLENGE_EXPIRED");
     }
 
-    if (!user2FA) {
-      return new Promise((resolve, reject) => reject({ error: "2FA method does not exist" }));
+    if (claims.tokenType !== "two-factor-login" || `${claims.id}` !== `${userId}`
+      || claims.methodId !== methodId || typeof token !== "string" || token.length > 128) {
+      throw new Error("2FA_CHALLENGE_EXPIRED");
     }
 
-    const totp = new TOTP({
-      secret: user2FA.secret
+    const result = await db.sequelize.transaction(async (transaction) => {
+      const user = await db.User.findByPk(userId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!user || !user.twoFactorChallenge || user.twoFactorChallenge !== claims.nonce
+        || user.sessionVersion !== claims.sessionVersion) {
+        return { error: "2FA_CHALLENGE_EXPIRED" };
+      }
+
+      const user2FA = await db.User2fa.findOne({
+        where: { id: methodId, user_id: userId, isEnabled: true },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (!user2FA) return { error: "401" };
+
+      const now = Date.now();
+      const windowActive = user.twoFactorAttemptWindow
+        && now - user.twoFactorAttemptWindow.getTime() < 60000;
+      const attempts = windowActive ? user.twoFactorAttempts : 0;
+      if (attempts >= 5) return { error: "429" };
+
+      await user.update({
+        twoFactorAttempts: attempts + 1,
+        twoFactorAttemptWindow: windowActive ? user.twoFactorAttemptWindow : new Date(now),
+      }, { transaction });
+
+      const totp = new TOTP({ secret: user2FA.secret });
+      let valid = /^\d{6}$/.test(token) && totp.validate({ token, window: 1 }) !== null;
+
+      if (!valid && user2FA.getDataValue("backup")) {
+        let backupCodes;
+        try {
+          backupCodes = JSON.parse(user2FA.backup);
+        } catch {
+          return { error: "401" };
+        }
+        if (!Array.isArray(backupCodes) || !backupCodes.every((code) => typeof code === "string")) {
+          return { error: "401" };
+        }
+
+        const tokenBuffer = Buffer.from(token);
+        const index = backupCodes.findIndex((code) => {
+          const codeBuffer = Buffer.from(code);
+          return codeBuffer.length === tokenBuffer.length && timingSafeEqual(codeBuffer, tokenBuffer);
+        });
+        if (index !== -1) {
+          backupCodes.splice(index, 1);
+          await user2FA.update({ backup: JSON.stringify(backupCodes) }, { transaction });
+          valid = true;
+        }
+      }
+
+      if (!valid) return { error: "401" };
+
+      await user.update({
+        twoFactorChallenge: null, twoFactorAttempts: 0, twoFactorAttemptWindow: null,
+      }, { transaction });
+      return { user };
     });
 
-    const delta = totp.validate({ token, window: 1 });
-    if (delta !== null) {
-      const foundUser = await db.User.findOne({ where: { id: user2FA.user_id } });
-      return foundUser;
-    }
-
-    // Avoid triggering the model getter when backup is null (getter decrypts the value)
-    if (user2FA.getDataValue("backup")) {
-      try {
-        const backupCodes = JSON.parse(user2FA.backup);
-        if (backupCodes.includes(token)) {
-          const foundUser = await db.User.findOne({ where: { id: user2FA.user_id } });
-          if (foundUser) {
-            const newBackupCodes = backupCodes.filter((code) => code !== token);
-            await user2FA.update({ backup: JSON.stringify(newBackupCodes) });
-            return foundUser;
-          }
-        }
-      } catch (e) {
-        // do nothing
-      }
-    }
-
-    return new Promise((resolve, reject) => reject(new Error(401)));
+    if (result.error) throw new Error(result.error);
+    return result.user;
   }
 
   findAll() {
     return db.User.findAll({
-      attributes: { exclude: ["password", "passwordResetToken", "sessionVersion"] },
+      attributes: { exclude: [
+        "password", "passwordResetToken", "sessionVersion",
+        "twoFactorChallenge", "twoFactorAttempts", "twoFactorAttemptWindow",
+      ] },
     })
       .then((users) => {
         return Promise.resolve(users);
@@ -433,7 +493,10 @@ class UserController {
           team_id: teamId
         }
       }],
-      attributes: { exclude: ["password", "passwordResetToken", "sessionVersion"] },
+      attributes: { exclude: [
+        "password", "passwordResetToken", "sessionVersion",
+        "twoFactorChallenge", "twoFactorAttempts", "twoFactorAttemptWindow",
+      ] },
     }).then((users) => {
       return users;
     }).catch((error) => {

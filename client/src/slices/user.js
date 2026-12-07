@@ -399,9 +399,9 @@ export const remove2faMethod = createAsyncThunk(
 
 export const validate2faLogin = createAsyncThunk(
   "user/validate2faLogin",
-  async({ user_id, method_id, token }) => {
+  async({ user_id, method_id, token, challenge }) => {
     const url = `${API_HOST}/user/${user_id}/2fa/${method_id}/login`;
-    const body = JSON.stringify({ token, method_id });
+    const body = JSON.stringify({ token, challenge });
     const method = "POST";
     const headers = new Headers({
       "Accept": "application/json",
@@ -410,7 +410,8 @@ export const validate2faLogin = createAsyncThunk(
 
     const response = await fetch(url, { headers, method, body });
     if (!response.ok) {
-      throw new Error("Error verifying 2fa app");
+      const message = [401, 429].includes(response.status) ? await response.text() : "";
+      throw new Error(message || "Could not check the code. Try again.");
     }
 
     const userData = await response.json();

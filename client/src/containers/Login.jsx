@@ -203,7 +203,7 @@ function Login() {
     if (resp.error) {
       setErrors((currentErrors) => ({
         ...currentErrors,
-        otpToken: "Invalid token",
+        otpToken: getErrorMessage(resp, "The code is incorrect. Try again."),
       }));
       setLoading(false);
       return;
@@ -430,6 +430,20 @@ function Login() {
                     Login
                   </Button>
                 </form>
+                <Button
+                  variant="tertiary"
+                  fullWidth
+                  isDisabled={loading}
+                  className="mt-3"
+                  onPress={() => {
+                    setView2FaApp(false);
+                    setTwoFaData(null);
+                    setOtpToken("");
+                    setErrors({});
+                  }}
+                >
+                  Sign in again
+                </Button>
               </>
             )}
           </div>
