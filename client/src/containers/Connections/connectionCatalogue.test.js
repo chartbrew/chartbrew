@@ -47,7 +47,7 @@ test("service and MCP filters overlap and search includes service descriptions",
   assert.deepEqual(filterConnectionCatalogue(catalogue, "services", " JIRA ").map((entry) => entry.id), ["jira", "mcp-atlassian"]);
   assert.deepEqual(filterConnectionCatalogue(catalogue, "mcp", "jira").map((entry) => entry.id), ["mcp-atlassian"]);
   assert.equal(filterConnectionCatalogue(catalogue, "all", "missing").length, 0);
-  assert.equal(filterConnectionCatalogue(catalogue, "mcp", "").length, 15);
+  assert.equal(filterConnectionCatalogue(catalogue, "mcp", "").length, 16);
 });
 
 test("new MCP services use the published URLs and remain distinct from direct connections", () => {
@@ -64,6 +64,7 @@ test("new MCP services use the published URLs and remain distinct from direct co
     "mcp-motherduck": "https://api.motherduck.com/mcp",
     "mcp-honeycomb": "https://mcp.honeycomb.io/mcp",
     "mcp-todoist": "https://ai.todoist.net/mcp",
+    "mcp-logbrew": "https://logbrew.co/mcp",
   };
 
   for (const [id, host] of Object.entries(hosts)) {

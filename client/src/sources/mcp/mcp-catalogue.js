@@ -111,6 +111,14 @@ const mcpCatalogue = [
     host: "https://mcp.honeycomb.io/mcp",
     documentationUrl: "https://docs.honeycomb.io/integrations/mcp/configuration-guide/",
   },
+  {
+    id: "mcp-logbrew",
+    provider: "logbrew",
+    name: "LogBrew",
+    description: "Explore errors, logs, traces, and product analytics.",
+    host: "https://logbrew.co/mcp",
+    documentationUrl: "https://docs.logbrew.co/guides/mcp",
+  },
 ];
 
 export default mcpCatalogue;
