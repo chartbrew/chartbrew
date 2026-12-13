@@ -5,6 +5,7 @@ const DatasetController = require("./DatasetController");
 const ProjectController = require("./ProjectController");
 const { listTemplates, loadTemplate } = require("../sources/shared/templates/chartTemplateLoader");
 const { buildTemplateLayouts } = require("../sources/shared/templates/chartTemplateLayout");
+const { assertSourceServerEnabled } = require("../sources/sourceAvailability");
 const { getSourceById } = require("../sources");
 
 function toInt(value) {
@@ -115,9 +116,10 @@ class ChartTemplateController {
     return loadTemplate(getSourceById(source), slug);
   }
 
-  async createFromTemplate(teamId, source, slug, data, user) {
+  async createFromTemplate(teamId, source, slug, data, user, options = {}) {
     const sourcePlugin = getSourceById(source);
     const template = loadTemplate(sourcePlugin, slug);
+    assertSourceServerEnabled(sourcePlugin);
     const normalizedTeamId = toInt(teamId);
     const connectionId = toInt(data.connection_id);
 
@@ -127,6 +129,7 @@ class ChartTemplateController {
 
     const teamRole = await db.TeamRole.findOne({
       where: { team_id: normalizedTeamId, user_id: user.id },
+      transaction: options.transaction,
     });
     if (!teamRole) {
       throw new Error("403");
@@ -134,6 +137,7 @@ class ChartTemplateController {
 
     const connection = await db.Connection.findOne({
       where: { id: connectionId, team_id: normalizedTeamId },
+      transaction: options.transaction,
     });
     if (!connection) {
       throw new Error("404");
@@ -174,7 +178,7 @@ class ChartTemplateController {
         });
       });
 
-    const transaction = await db.sequelize.transaction();
+    const transaction = options.transaction || await db.sequelize.transaction();
     try {
       const project = await this.resolveProject({
         teamId: normalizedTeamId,
@@ -184,6 +188,12 @@ class ChartTemplateController {
         transaction,
       });
 
+      await connection.reload({ transaction, lock: transaction.LOCK.UPDATE });
+      if (!teamRoles.includes(teamRole.role) && !connection.project_ids?.includes(project.id)) throw new Error("403");
+      if (sourcePlugin.templates?.install && !connection.active) throw new Error("Reconnect the store to add these charts.");
+      const install = await sourcePlugin.templates?.install?.({
+        connection, project, options: data.report_options, transaction,
+      });
       await connection.update({
         project_ids: addProjectToList(connection.project_ids, project.id),
       }, { transaction });
@@ -193,6 +203,12 @@ class ChartTemplateController {
       const variableDefaults = data.variable_defaults || data.variableDefaults || {};
 
       const createdDatasets = await Promise.all(selectedDatasets.map(async (datasetTemplate) => {
+        const previous = await install?.existing("dataset", datasetTemplate.id);
+        if (previous) {
+          datasetMapping[datasetTemplate.id] = previous.id;
+          return { template_id: datasetTemplate.id, id: previous.id, name: previous.name };
+        }
+        const request = applyVariableDefaultsToDataRequest(datasetTemplate.dataRequest, variableDefaults);
         const dataset = await this.datasetController.createWithDataRequests({
           team_id: normalizedTeamId,
           project_ids: [project.id],
@@ -202,12 +218,13 @@ class ChartTemplateController {
           fieldsSchema: datasetTemplate.fieldsSchema || {},
           dataRequests: [{
             ...sourcePlugin.backend.getDefaultDataRequest(),
-            ...applyVariableDefaultsToDataRequest(datasetTemplate.dataRequest, variableDefaults),
+            ...(install ? install.request(request) : request),
             connection_id: connection.id,
           }],
           main_dr_index: 0,
         }, { transaction });
 
+        await install?.record("dataset", datasetTemplate.id, dataset.id);
         datasetMapping[datasetTemplate.id] = dataset.id;
         return {
           template_id: datasetTemplate.id,
@@ -223,18 +240,32 @@ class ChartTemplateController {
         attributes: ["id", "layout"],
         transaction, lock: transaction.LOCK.UPDATE,
       });
-      const generatedLayouts = buildTemplateLayouts(selectedCharts, { existingCharts, custom: project.layoutCustom || undefined });
+      const installedCharts = new Map();
+      if (install) {
+        await Promise.all(selectedCharts.map(async ({ id }) => {
+          const previous = await install.existing("chart", id);
+          if (previous) installedCharts.set(id, previous);
+        }));
+      }
+      const newCharts = selectedCharts.filter(({ id }) => !installedCharts.has(id));
+      const generatedLayouts = buildTemplateLayouts(newCharts, { existingCharts, custom: project.layoutCustom || undefined });
       selectedCharts.sort((a, b) => (a.layoutIntent?.priority ?? 1000) - (b.layoutIntent?.priority ?? 1000));
       const createdCharts = [];
       await selectedCharts.reduce((promise, chartTemplate) => {
         return promise.then(async () => {
+          const previous = installedCharts.get(chartTemplate.id);
+          if (previous) {
+            createdCharts.push({ template_id: chartTemplate.id, id: previous.id, name: previous.name });
+            return;
+          }
           const chartDatasetConfigs = (chartTemplate.cdcs || [chartTemplate.cdc]).map((cdcTemplate, index) => {
             const datasetId = datasetMapping[cdcTemplate.datasetTemplateId];
             if (!datasetId) {
               throw new Error(`Chart ${chartTemplate.id} requires dataset ${cdcTemplate.datasetTemplateId}`);
             }
 
-            const cdc = { ...cdcTemplate };
+            const datasetTemplate = selectedDatasets.find(({ id }) => id === cdcTemplate.datasetTemplateId);
+            const cdc = { ...(install?.chartDatasetConfig?.(cdcTemplate, datasetTemplate) || cdcTemplate) };
             delete cdc.datasetTemplateId;
             return {
               ...cdc,
@@ -261,6 +292,7 @@ class ChartTemplateController {
             chartDatasetConfigs,
           }, user, { transaction, skipBackgroundUpdate: true, preserveLayout: true });
 
+          await install?.record("chart", chartTemplate.id, chart.id);
           createdCharts.push({
             template_id: chartTemplate.id,
             id: chart.id,
@@ -269,8 +301,8 @@ class ChartTemplateController {
         });
       }, Promise.resolve());
 
-      await transaction.commit();
-      this.triggerChartUpdates(createdCharts, user);
+      transaction.afterCommit(() => this.triggerChartUpdates(createdCharts, user));
+      if (!options.transaction) await transaction.commit();
 
       return {
         project_id: project.id,
@@ -278,7 +310,7 @@ class ChartTemplateController {
         charts: createdCharts,
       };
     } catch (error) {
-      await transaction.rollback();
+      if (!options.transaction && !transaction.finished) await transaction.rollback();
       throw error;
     }
   }

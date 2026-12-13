@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Outlet, useParams } from "react-router";
+import { Outlet, useLocation, useParams } from "react-router";
 import { Alert, Button } from "@heroui/react";
 
 import { getProject, changeActiveProject, getProjects } from "../../slices/project";
@@ -13,8 +13,10 @@ function ProjectBoard() {
   const [retry, setRetry] = useState(0);
   const team = useSelector(selectTeam);
   const { projectId, chartId } = useParams();
+  const location = useLocation();
   const dispatch = useDispatch();
-  const requestKey = `${team?.id}:${projectId}:${chartId || ""}`;
+  const refreshKey = location.state?.refreshDashboard ? location.key : "";
+  const requestKey = `${team?.id}:${projectId}:${chartId || ""}:${refreshKey}`;
 
   useEffect(() => {
     if (!projectId || !team?.id) return undefined;

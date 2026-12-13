@@ -178,6 +178,15 @@ describe("ConnectionRoute project scoping", () => {
     vi.stubEnv("CB_DISABLED_SERVER_SOURCES", "");
   });
 
+  it("returns an empty connection list for a project role without assignments", async () => {
+    const { user, team, token } = await seedProjectScopedAccess(models);
+    await models.TeamRole.update({ projects: null }, { where: { user_id: user.id, team_id: team.id } });
+
+    const response = await request(app).get(`/team/${team.id}/connections`)
+      .set("Authorization", `Bearer ${token}`).expect(200);
+    expect(response.body).toEqual([]);
+  });
+
   it("serves bounded MCP OAuth client metadata for a public HTTPS API", async () => {
     vi.stubEnv("VITE_APP_API_HOST", "https://chartbrew.example");
     const response = await request(app)
@@ -225,6 +234,34 @@ describe("ConnectionRoute project scoping", () => {
 
     expect(response.body).toEqual({ error: "Unsupported source action" });
     expect(internalSpy).not.toHaveBeenCalled();
+  });
+
+  it("previews only Shopify orders from the team in the authenticated route", async () => {
+    const owner = await seedTeamAdminAccess(models);
+    const other = await seedTeamAdminAccess(models);
+    const connection = await models.Connection.create(connectionFactory.build({
+      team_id: owner.team.id,
+      type: "api",
+      subType: "shopify",
+      host: "example.myshopify.com",
+      password: "test-secret",
+    }));
+    const preview = vi.spyOn(getSourceById("shopify").backend.actions, "previewOrders")
+      .mockResolvedValue([{ order: "#1001", currency: "GBP", total: 0 }]);
+
+    const result = await request(app)
+      .post(`/team/${owner.team.id}/connections/${connection.id}/source-action`)
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ action: "previewOrders" })
+      .expect(200);
+    expect(result.body).toEqual([{ order: "#1001", currency: "GBP", total: 0 }]);
+
+    await request(app)
+      .post(`/team/${other.team.id}/connections/${connection.id}/source-action`)
+      .set("Authorization", `Bearer ${other.token}`)
+      .send({ action: "previewOrders" })
+      .expect(404);
+    expect(preview).toHaveBeenCalledTimes(1);
   });
 
   it("allows Jira source actions for connections assigned to the caller's project", async () => {

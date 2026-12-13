@@ -260,8 +260,12 @@ class ProjectController {
   }
 
   getPublicDashboard(brewName, options = {}) {
+    return this.getReportProject({ brewName }, options);
+  }
+
+  getReportProject(where, options = {}) {
     return db.Project.findOne({
-      where: { brewName },
+      where,
       include: [
         {
           model: db.Chart,

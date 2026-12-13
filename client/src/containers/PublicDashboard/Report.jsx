@@ -37,11 +37,11 @@ import CupLoader from "../../components/CupLoader";
 import AceEditor from "../../components/CodeEditor";
 
 import {
-  getReport, getProject, updateProject, updateProjectLogo, saveDashboardLayout,
+  getReport, getShopifyReport, getProject, updateProject, updateProjectLogo, saveDashboardLayout,
 } from "../../slices/project";
 import { selectTeams } from "../../slices/team";
 import {
-  runQueryOnPublic, runQueryWithFilters, selectCharts, shouldSkipFiltering, setCharts
+  getDashboardChartBatch, runQueryOnPublic, runQueryWithFilters, selectCharts, shouldSkipFiltering, setCharts
 } from "../../slices/chart";
 import Chart from "../Chart/Chart";
 import logo from "../../assets/logo_inverted.png";
@@ -69,7 +69,7 @@ const ReportGridLayout = WidthProvider(GridLayout);
 
 const PUBLIC_REPORT_CACHE_REFRESH_INTERVAL = 10 * 60 * 1000;
 
-function Report({ editMode = false }) {
+function Report({ editMode = false, shopify = false }) {
   const [project, setProject] = useState({});
   const [loading, setLoading] = useState(true);
   const [editorVisible, setEditorVisible] = useState(false);
@@ -135,6 +135,7 @@ function Report({ editMode = false }) {
     dashboardFilters: dashboardFilters?.[project.id] || [],
     chartFilters,
     publicAccess: {
+      shopify,
       brewName: params.brewName,
       report: true,
       password: acceptedPassword,
@@ -145,6 +146,10 @@ function Report({ editMode = false }) {
     onAccessError: (status) => {
       setProject({});
       dispatch(setCharts([]));
+      if (shopify) {
+        setNoCharts(true);
+        return;
+      }
       setPasswordRequired(status === "403");
       setNotAuthorized(status === "401");
       if (status === "401") window.location.pathname = "/login";
@@ -237,7 +242,7 @@ function Report({ editMode = false }) {
 
   useEffect(() => {
     setLoading(true);
-    _fetchProject(window.localStorage.getItem("reportPassword"));
+    _fetchProject(shopify ? null : window.localStorage.getItem("reportPassword"));
 
     return () => {
       loadRequest.current?.abort();
@@ -255,7 +260,7 @@ function Report({ editMode = false }) {
         titleColor: project.titleColor || "",
         dashboardTitle: project.dashboardTitle || project.name,
         description: project.description,
-        logo: project.logo && `${API_HOST}/${project.logo}`,
+        logo: project.logo && `${shopify ? window.location.origin : API_HOST}/${project.logo}`,
         headerCode: project.headerCode || "",
         logoLink: project.logoLink,
       });
@@ -309,7 +314,7 @@ function Report({ editMode = false }) {
     setLoading(true);
     setProject({});
     dispatch(setCharts([]));
-    const request = dispatch(getReport({
+    const request = dispatch(shopify ? getShopifyReport() : getReport({
       brewName: params.brewName,
       configurationOnly: true,
       password, 
@@ -320,7 +325,9 @@ function Report({ editMode = false }) {
     request.then((data) => {
         if (request !== loadRequest.current || data.meta.aborted) return;
         if (data.error) {
-          if (data.error.message === "403") {
+          if (shopify) {
+            setNoCharts(true);
+          } else if (data.error.message === "403") {
             if (passwordRequired) {
               toast.error("The password you entered is incorrect.");
             }
@@ -344,6 +351,8 @@ function Report({ editMode = false }) {
           setLoading(false);
           setNotAuthorized(false);
           setPasswordRequired(false);
+
+          if (shopify) return;
 
           // now get the project (mainly to check if the user can edit)
           dispatch(getProject({ project_id: data.payload?.id, configurationOnly: true }))
@@ -486,6 +495,12 @@ function Report({ editMode = false }) {
       return Promise.resolve(null);
     }
 
+    if (shopify) {
+      return dispatch(getDashboardChartBatch({
+        project_id: project.id, publicAccess: { shopify },
+        charts: [{ chart_id: chart.id, filters: runtimeRequest.filters, variables: runtimeRequest.variables }],
+      }));
+    }
     if (refresh && !runtimeRequest.hasRuntimeFilters) {
       return dispatch(runQueryOnPublic({
         chart_id: chart.id,
@@ -742,6 +757,14 @@ function Report({ editMode = false }) {
             </Form>
           </div>
         )}
+      </div>
+    );
+  }
+
+  if (shopify && (noCharts || (project.id && !charts.length))) {
+    return (
+      <div className="p-6 text-sm" role="status">
+        {noCharts ? "Report unavailable. Reopen the report in Shopify." : "This report has no charts yet."}
       </div>
     );
   }
@@ -1282,6 +1305,7 @@ const styles = {
 
 Report.propTypes = {
   editMode: PropTypes.bool,
+  shopify: PropTypes.bool,
 };
 
 export default Report;

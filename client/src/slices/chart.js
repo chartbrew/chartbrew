@@ -1,3 +1,4 @@
+import { readShopifyReport } from "../sources/shopify/shopify-report-access";
 import { requestDashboardChartBatch } from "../api/dashboardChartBatch";
 import { saveChartChange } from "../api/chartHistory";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
@@ -39,6 +40,7 @@ export const getChart = createAsyncThunk(
 export const getDashboardChartBatch = createAsyncThunk(
   "chart/getDashboardChartBatch",
   async ({ project_id, charts, publicAccess }, { signal }) => {
+    if (publicAccess?.shopify) return readShopifyReport(charts);
     let url = `${API_HOST}/project/${project_id}/chart/batch`;
     const headers = { "Content-Type": "application/json", authorization: `Bearer ${getAuthToken()}` };
     if (publicAccess) {

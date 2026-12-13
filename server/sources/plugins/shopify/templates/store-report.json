@@ -1,0 +1,708 @@
+{
+  "id": "shopify-store-report",
+  "slug": "store-report",
+  "version": 5,
+  "source": "shopify",
+  "name": "Store report",
+  "description": "Sales, order value, shipping destinations and fulfillment.",
+  "requiredConnection": {
+    "type": "api",
+    "subType": "shopify"
+  },
+  "datasets": [
+    {
+      "id": "orders_placed",
+      "name": "Daily orders",
+      "fieldsSchema": {
+        "root[].period": "date",
+        "root[].value": "number"
+      },
+      "dataRequest": {
+        "configuration": {
+          "source": "shopify",
+          "resource": "orders",
+          "metric": "orders_placed",
+          "mode": "metric",
+          "interval": "day",
+          "range": {
+            "preset": "last_7_complete_days"
+          }
+        }
+      }
+    },
+    {
+      "id": "successful_refunds",
+      "name": "Successful refunds",
+      "fieldsSchema": {
+        "root[].period": "date",
+        "root[].value": "number",
+        "root[].currency": "string"
+      },
+      "dataRequest": {
+        "configuration": {
+          "source": "shopify",
+          "resource": "refunds",
+          "metric": "successful_refunds",
+          "mode": "metric",
+          "interval": "day",
+          "range": {
+            "preset": "last_7_complete_days"
+          }
+        }
+      }
+    },
+    {
+      "id": "open_fulfillment",
+      "name": "Orders waiting to ship",
+      "fieldsSchema": {
+        "root[].ageBand": "string",
+        "root[].value": "number"
+      },
+      "dataRequest": {
+        "configuration": {
+          "source": "shopify",
+          "resource": "fulfillment",
+          "metric": "open_fulfillment",
+          "mode": "metric",
+          "interval": "day",
+          "range": {
+            "preset": "last_7_complete_days"
+          }
+        }
+      }
+    },
+    {
+      "id": "current_order_value",
+      "name": "Current order value by day",
+      "fieldsSchema": {
+        "root[].period": "date",
+        "root[].value": "number",
+        "root[].currency": "string"
+      },
+      "dataRequest": {
+        "configuration": {
+          "source": "shopify",
+          "resource": "orders",
+          "metric": "current_order_value",
+          "mode": "metric",
+          "interval": "day",
+          "range": {
+            "preset": "last_7_complete_days"
+          }
+        }
+      }
+    },
+    {
+      "id": "cancellations",
+      "name": "Daily cancellations",
+      "fieldsSchema": {
+        "root[].period": "date",
+        "root[].value": "number"
+      },
+      "dataRequest": {
+        "configuration": {
+          "source": "shopify",
+          "resource": "orders",
+          "metric": "cancellations",
+          "mode": "metric",
+          "interval": "day",
+          "range": {
+            "preset": "last_7_complete_days"
+          }
+        }
+      }
+    },
+    {
+      "id": "orders_placed_total",
+      "name": "Orders placed in period",
+      "fieldsSchema": {
+        "root[].value": "number",
+        "root[].previous": "number"
+      },
+      "dataRequest": {
+        "configuration": {
+          "source": "shopify",
+          "resource": "orders",
+          "metric": "orders_placed",
+          "mode": "total",
+          "interval": "day",
+          "range": {
+            "preset": "last_7_complete_days"
+          }
+        }
+      }
+    },
+    {
+      "id": "cancellations_total",
+      "name": "Canceled orders in period",
+      "fieldsSchema": {
+        "root[].value": "number"
+      },
+      "dataRequest": {
+        "configuration": {
+          "source": "shopify",
+          "resource": "orders",
+          "metric": "cancellations",
+          "mode": "total",
+          "interval": "day",
+          "range": {
+            "preset": "last_7_complete_days"
+          }
+        }
+      }
+    },
+    {
+      "id": "total_sales",
+      "name": "Daily sales",
+      "fieldsSchema": {
+        "root[].period": "date",
+        "root[].value": "number",
+        "root[].currency": "string"
+      },
+      "dataRequest": {
+        "configuration": {
+          "source": "shopify",
+          "resource": "sales",
+          "metric": "total_sales",
+          "mode": "metric",
+          "interval": "day",
+          "range": {
+            "preset": "last_7_complete_days"
+          }
+        }
+      }
+    },
+    {
+      "id": "total_sales_kpi",
+      "name": "Total sales in period",
+      "fieldsSchema": {
+        "root[].value": "number",
+        "root[].currency": "string",
+        "root[].previous": "number"
+      },
+      "dataRequest": {
+        "configuration": {
+          "source": "shopify",
+          "resource": "sales",
+          "metric": "total_sales",
+          "mode": "total",
+          "interval": "day",
+          "range": {
+            "preset": "last_7_complete_days"
+          }
+        }
+      }
+    },
+    {
+      "id": "average_order_value",
+      "name": "Average order value",
+      "fieldsSchema": {
+        "root[].value": "number",
+        "root[].currency": "string",
+        "root[].previous": "number"
+      },
+      "dataRequest": {
+        "configuration": {
+          "source": "shopify",
+          "resource": "sales",
+          "metric": "average_order_value",
+          "mode": "total",
+          "interval": "day",
+          "range": {
+            "preset": "last_7_complete_days"
+          }
+        }
+      }
+    },
+    {
+      "id": "sales_breakdown",
+      "name": "Sales breakdown",
+      "fieldsSchema": {
+        "root[].component": "string",
+        "root[].value": "number",
+        "root[].currency": "string"
+      },
+      "dataRequest": {
+        "configuration": {
+          "source": "shopify",
+          "resource": "sales",
+          "metric": "sales_breakdown",
+          "mode": "metric",
+          "interval": "day",
+          "range": {
+            "preset": "last_7_complete_days"
+          }
+        }
+      }
+    },
+    {
+      "id": "orders_by_destination",
+      "name": "Orders by shipping country",
+      "fieldsSchema": {
+        "root[].country": "string",
+        "root[].orders": "number",
+        "root[].netSales": "number",
+        "root[].currency": "string"
+      },
+      "dataRequest": {
+        "configuration": {
+          "source": "shopify",
+          "resource": "destinations",
+          "metric": "orders_by_destination",
+          "mode": "metric",
+          "interval": "day",
+          "range": {
+            "preset": "last_7_complete_days"
+          }
+        }
+      }
+    },
+    {
+      "id": "product_sales",
+      "name": "Net sales by product title",
+      "fieldsSchema": {
+        "root[].product": "string",
+        "root[].value": "number",
+        "root[].currency": "string"
+      },
+      "dataRequest": {
+        "configuration": {
+          "source": "shopify",
+          "resource": "sales",
+          "metric": "product_sales",
+          "mode": "metric",
+          "interval": "day",
+          "range": {
+            "preset": "last_7_complete_days"
+          }
+        }
+      }
+    }
+  ],
+  "charts": [
+    {
+      "id": "total_sales_kpi",
+      "name": "Total sales",
+      "type": "kpi",
+      "requiredDatasetIds": [
+        "total_sales_kpi"
+      ],
+      "layoutIntent": {
+        "kind": "kpi",
+        "columns": 4,
+        "priority": 1
+      },
+      "chart": {
+        "timeInterval": "day",
+        "displayLegend": false,
+        "showGrowth": true
+      },
+      "cdc": {
+        "datasetTemplateId": "total_sales_kpi",
+        "xAxis": "root[].value",
+        "yAxis": "root[].value",
+        "yAxisOperation": "none",
+        "legend": "Total sales",
+        "configuration": {
+          "previousPeriodField": "root[].previous"
+        }
+      }
+    },
+    {
+      "id": "orders_placed_total",
+      "name": "Orders placed",
+      "type": "kpi",
+      "requiredDatasetIds": [
+        "orders_placed_total"
+      ],
+      "layoutIntent": {
+        "kind": "kpi",
+        "priority": 2,
+        "columns": 4
+      },
+      "chart": {
+        "displayLegend": false,
+        "showGrowth": true
+      },
+      "cdc": {
+        "datasetTemplateId": "orders_placed_total",
+        "xAxis": "root[].value",
+        "yAxis": "root[].value",
+        "yAxisOperation": "none",
+        "legend": "Orders",
+        "configuration": {
+          "previousPeriodField": "root[].previous"
+        }
+      }
+    },
+    {
+      "id": "average_order_value",
+      "name": "Average order value",
+      "type": "kpi",
+      "requiredDatasetIds": [
+        "average_order_value"
+      ],
+      "layoutIntent": {
+        "kind": "kpi",
+        "columns": 4,
+        "priority": 3
+      },
+      "chart": {
+        "timeInterval": "day",
+        "displayLegend": false,
+        "showGrowth": true
+      },
+      "cdc": {
+        "datasetTemplateId": "average_order_value",
+        "xAxis": "root[].value",
+        "yAxis": "root[].value",
+        "yAxisOperation": "none",
+        "legend": "Avg. order value",
+        "configuration": {
+          "previousPeriodField": "root[].previous"
+        }
+      }
+    },
+    {
+      "id": "open_fulfillment_total",
+      "name": "Awaiting shipment",
+      "type": "kpi",
+      "requiredDatasetIds": [
+        "open_fulfillment"
+      ],
+      "layoutIntent": {
+        "kind": "kpi",
+        "priority": 4,
+        "columns": 4
+      },
+      "chart": {
+        "displayLegend": false,
+        "showGrowth": false
+      },
+      "cdc": {
+        "datasetTemplateId": "open_fulfillment",
+        "xAxis": "root[].value",
+        "yAxis": "root[].value",
+        "yAxisOperation": "sum",
+        "legend": "To ship"
+      }
+    },
+    {
+      "id": "total_sales",
+      "name": "Sales over time",
+      "type": "line",
+      "requiredDatasetIds": [
+        "total_sales"
+      ],
+      "layoutIntent": {
+        "kind": "trend",
+        "columns": 3,
+        "priority": 10,
+        "span": 2
+      },
+      "chart": {
+        "timeInterval": "day",
+        "displayLegend": false,
+        "showGrowth": false
+      },
+      "cdc": {
+        "datasetTemplateId": "total_sales",
+        "xAxis": "root[].period",
+        "yAxis": "root[].value",
+        "yAxisOperation": "none",
+        "legend": "Sales over time",
+        "dateField": "root[].period",
+        "datasetColor": "#4967eb"
+      }
+    },
+    {
+      "id": "sales_breakdown",
+      "name": "Sales breakdown",
+      "type": "table",
+      "requiredDatasetIds": [
+        "sales_breakdown"
+      ],
+      "layoutIntent": {
+        "kind": "table",
+        "columns": 3,
+        "priority": 11
+      },
+      "chart": {
+        "timeInterval": "day",
+        "displayLegend": false,
+        "showGrowth": false
+      },
+      "cdc": {
+        "datasetTemplateId": "sales_breakdown",
+        "xAxis": "root[]",
+        "yAxis": "root[].value",
+        "yAxisOperation": "none",
+        "legend": "Sales breakdown",
+        "columnsOrder": [
+          "component",
+          "value",
+          "currency"
+        ]
+      }
+    },
+    {
+      "id": "orders_by_destination",
+      "name": "Orders by shipping country",
+      "type": "map",
+      "requiredDatasetIds": [
+        "orders_by_destination"
+      ],
+      "layoutIntent": {
+        "kind": "comparison",
+        "columns": 2,
+        "priority": 20
+      },
+      "chart": {
+        "timeInterval": "day",
+        "displayLegend": false,
+        "showGrowth": false
+      },
+      "cdc": {
+        "datasetTemplateId": "orders_by_destination",
+        "xAxis": "root[].country",
+        "yAxis": "root[].orders",
+        "yAxisOperation": "none",
+        "legend": "Orders by shipping country"
+      }
+    },
+    {
+      "id": "top_countries",
+      "name": "Top shipping countries",
+      "type": "table",
+      "requiredDatasetIds": [
+        "orders_by_destination"
+      ],
+      "layoutIntent": {
+        "kind": "table",
+        "columns": 2,
+        "priority": 21
+      },
+      "chart": {
+        "timeInterval": "day",
+        "displayLegend": false,
+        "showGrowth": false
+      },
+      "cdc": {
+        "datasetTemplateId": "orders_by_destination",
+        "xAxis": "root[]",
+        "yAxis": "root[].orders",
+        "yAxisOperation": "none",
+        "legend": "Top shipping countries",
+        "columnsOrder": [
+          "country",
+          "orders",
+          "netSales",
+          "currency"
+        ]
+      }
+    },
+    {
+      "id": "product_sales",
+      "name": "Top products by net sales",
+      "type": "horizontalBar",
+      "requiredDatasetIds": [
+        "product_sales"
+      ],
+      "layoutIntent": {
+        "kind": "comparison",
+        "columns": 2,
+        "priority": 30
+      },
+      "chart": {
+        "timeInterval": "day",
+        "displayLegend": false,
+        "showGrowth": false
+      },
+      "cdc": {
+        "datasetTemplateId": "product_sales",
+        "xAxis": "root[].product",
+        "yAxis": "root[].value",
+        "yAxisOperation": "none",
+        "legend": "Top products by net sales",
+        "maxRecords": 10,
+        "sort": "desc",
+        "datasetColor": "#307e81"
+      }
+    },
+    {
+      "id": "open_fulfillment",
+      "name": "Orders waiting to ship",
+      "type": "horizontalBar",
+      "requiredDatasetIds": [
+        "open_fulfillment"
+      ],
+      "layoutIntent": {
+        "kind": "comparison",
+        "priority": 31,
+        "columns": 2
+      },
+      "chart": {
+        "timeInterval": "day",
+        "displayLegend": false,
+        "horizontal": true
+      },
+      "cdc": {
+        "datasetTemplateId": "open_fulfillment",
+        "xAxis": "root[].ageBand",
+        "yAxis": "root[].value",
+        "yAxisOperation": "none",
+        "legend": "Orders waiting to ship",
+        "datasetColor": "#307e81"
+      }
+    },
+    {
+      "id": "cancellations_total",
+      "name": "Canceled orders",
+      "type": "kpi",
+      "requiredDatasetIds": [
+        "cancellations_total"
+      ],
+      "layoutIntent": {
+        "kind": "kpi",
+        "priority": 50,
+        "columns": 3
+      },
+      "chart": {
+        "displayLegend": false,
+        "showGrowth": false
+      },
+      "cdc": {
+        "datasetTemplateId": "cancellations_total",
+        "xAxis": "root[].value",
+        "yAxis": "root[].value",
+        "yAxisOperation": "none",
+        "legend": "Canceled orders"
+      },
+      "defaultSelected": false
+    },
+    {
+      "id": "orders_placed",
+      "name": "Daily orders",
+      "type": "line",
+      "requiredDatasetIds": [
+        "orders_placed"
+      ],
+      "layoutIntent": {
+        "kind": "trend",
+        "priority": 51,
+        "columns": 2
+      },
+      "chart": {
+        "timeInterval": "day",
+        "displayLegend": false,
+        "horizontal": false
+      },
+      "cdc": {
+        "datasetTemplateId": "orders_placed",
+        "xAxis": "root[].period",
+        "yAxis": "root[].value",
+        "yAxisOperation": "none",
+        "legend": "Daily orders",
+        "datasetColor": "#4967eb",
+        "dateField": "root[].period"
+      },
+      "defaultSelected": false
+    },
+    {
+      "id": "cancellations",
+      "name": "Daily cancellations",
+      "type": "line",
+      "requiredDatasetIds": [
+        "cancellations"
+      ],
+      "layoutIntent": {
+        "kind": "trend",
+        "priority": 52,
+        "columns": 2
+      },
+      "chart": {
+        "timeInterval": "day",
+        "displayLegend": false,
+        "horizontal": false
+      },
+      "cdc": {
+        "datasetTemplateId": "cancellations",
+        "xAxis": "root[].period",
+        "yAxis": "root[].value",
+        "yAxisOperation": "none",
+        "legend": "Daily cancellations",
+        "datasetColor": "#4967eb",
+        "dateField": "root[].period"
+      },
+      "defaultSelected": false
+    },
+    {
+      "id": "successful_refunds",
+      "name": "Successful refunds",
+      "type": "table",
+      "requiredDatasetIds": [
+        "successful_refunds"
+      ],
+      "layoutIntent": {
+        "kind": "table",
+        "priority": 53,
+        "columns": 2
+      },
+      "chart": {
+        "timeInterval": "day",
+        "displayLegend": false,
+        "horizontal": false
+      },
+      "cdc": {
+        "datasetTemplateId": "successful_refunds",
+        "xAxis": "root[]",
+        "yAxis": "root[].value",
+        "yAxisOperation": "none",
+        "legend": "Successful refunds",
+        "datasetColor": "#e27d37",
+        "dateField": "root[].period",
+        "columnsOrder": [
+          "period",
+          "value",
+          "currency",
+          "complete"
+        ]
+      },
+      "defaultSelected": false
+    },
+    {
+      "id": "current_order_value",
+      "name": "Current order value by day",
+      "type": "table",
+      "requiredDatasetIds": [
+        "current_order_value"
+      ],
+      "layoutIntent": {
+        "kind": "table",
+        "priority": 54,
+        "columns": 1
+      },
+      "chart": {
+        "timeInterval": "day",
+        "displayLegend": false,
+        "horizontal": false
+      },
+      "cdc": {
+        "datasetTemplateId": "current_order_value",
+        "xAxis": "root[]",
+        "yAxis": "root[].value",
+        "yAxisOperation": "none",
+        "legend": "Current order value by day",
+        "datasetColor": "#e27d37",
+        "dateField": "root[].period",
+        "columnsOrder": [
+          "period",
+          "value",
+          "currency",
+          "complete"
+        ]
+      },
+      "defaultSelected": false
+    }
+  ]
+}

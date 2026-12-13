@@ -9,6 +9,7 @@ import { getAiConversation } from "../api/ai";
 import { getStudioConversationPath } from "./Ai/activeConversation";
 import SuspenseLoader from "../components/SuspenseLoader";
 import { dashboardLoginPath } from "./TeamSso/api";
+import { linkedTeamId } from "../modules/oauthReturn";
 import OwnerRecovery from "./TeamSso/OwnerRecovery";
 import CompleteSignIn from "./TeamSso/CompleteSignIn";
 import UserDashboard from "./UserDashboard/UserDashboard";
@@ -63,9 +64,13 @@ import ActiveConversationBar from "./Ai/ActiveConversationBar";
 import Auth from "./Integrations/Auth/Auth";
 import SlackCallback from "./Integrations/Auth/SlackCallback";
 import SlackAccount from "./Integrations/Auth/SlackAccount";
+import ShopifyIntegration from "./Integrations/Integration/ShopifyIntegration";
+import { ShopifyAppRoute } from "../sources/shopify/shopify-app";
 import Integration from "./Integrations/Integration/Integration";
 import NoAccessPage from "../components/NoAccessPage";
 import { shouldResumeOnboarding } from "./Onboarding/onboardingState";
+
+const ShopifyLink = lazy(() => import("../sources/shopify/shopify-link"));
 
 function LoginPage() {
   const { search, hash } = useLocation();
@@ -75,6 +80,18 @@ function LoginPage() {
 }
 
 function authenticatePage() {
+  if (window.location.pathname === "/integrations/shopify/link") {
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    const code = fragment.get("shopifyLink");
+    if (/^[a-f0-9]{64}$/.test(code || "")) {
+      window.sessionStorage.setItem("shopifyLink", code);
+      window.sessionStorage.setItem("shopifyReportTeam", fragment.get("reportTeam") || "");
+      window.sessionStorage.setItem("shopifyDomain", fragment.get("shop") || "");
+    }
+    const path = fragment.get("signup") === "1" ? "/signup" : "/login";
+    window.location.replace(`${path}?shopifyLink=1`);
+    return false;
+  }
   if (window.location.pathname === "/integrations/slack/account") {
     const token = new URLSearchParams(window.location.search).get("token");
     window.location.href = /^[a-f0-9]{64}$/.test(token || "") ? `/login?slackLink=${token}` : "/login";
@@ -143,24 +160,17 @@ function Main(props) {
   useEffect(() => {
     cleanErrors();
     if (!location.pathname.match(/\/chart\/\d+\/embedded/g)) {
-      dispatch(relog())
-        .then((data) => {
-          if (data.payload?.id) {
-            return dispatch(getTeams());
-          }
-
-          authenticatePage();
-
-          return null;
-        })
-        .then(() => {
-          // return dispatch(getProjects({ team_id: data.payload?.[0]?.id }));
+      if (pathname !== "/login") {
+        dispatch(relog()).then((result) => {
+          if (!result.payload?.id) authenticatePage();
+          else if (pathname !== "/integrations/shopify/link") dispatch(getTeams());
         });
+      }
 
       dispatch(areThereAnyUsers())
         .then((anyUsers) => {
           if (anyUsers?.payload?.areThereAnyUsers === false && (pathname === "/login" || pathname === "/")) {
-            navigate("/signup");
+            navigate(new URLSearchParams(location.search).has("shopifyLink") ? "/signup?shopifyLink=1" : "/signup");
           }
         });
     }
@@ -195,9 +205,13 @@ function Main(props) {
         if (storageTeam) selectedTeam = storageTeam;
       }
 
+      const requestedTeam = linkedTeamId(location);
+      const linkedTeam = teams.find((item) => String(item.id) === requestedTeam);
+      if (linkedTeam) selectedTeam = linkedTeam;
       if (selectedTeam) {
         dispatch(saveActiveTeam(selectedTeam));
-        if (shouldResumeOnboarding(selectedTeam, user.id) && location.pathname !== "/start" && location.pathname !== "/oauth/consent"
+        if (!requestedTeam && shouldResumeOnboarding(selectedTeam, user.id) && location.pathname !== "/start" && location.pathname !== "/oauth/consent"
+          && location.pathname !== "/integrations/shopify/link" && !new URLSearchParams(location.search).has("shopifyLink")
           && !new URLSearchParams(location.search).has("oauthRequest")
           && !new URLSearchParams(location.search).has("aiConversationId")) {
           navigate(`/start?team=${selectedTeam.id}`, { replace: true });
@@ -301,6 +315,9 @@ function Main(props) {
                     <Route path="integrations" element={<Integrations />} />
                     <Route path="integrations/auth/:integrationType" element={<Auth />} />
                     <Route path="integrations/auth/slack/callback" element={<SlackCallback />} />
+                    <Route element={<ShopifyAppRoute />}>
+                      <Route path="integrations/shopify/:storeId" element={<ShopifyIntegration />} />
+                    </Route>
                     <Route path="integrations/:integrationId" element={<Integration />} />
                   </>
                 ) : (
@@ -308,6 +325,7 @@ function Main(props) {
                     <Route path="integrations" element={<NoAccessPage />} />
                     <Route path="integrations/auth/:integrationType" element={<NoAccessPage />} />
                     <Route path="integrations/auth/slack/callback" element={<NoAccessPage />} />
+                    <Route path="integrations/shopify/:storeId" element={<NoAccessPage />} />
                     <Route path="integrations/:integrationId" element={<NoAccessPage />} />
                   </>
                 )}
@@ -331,6 +349,9 @@ function Main(props) {
                   </div>
                 )}
               />
+              <Route element={<ShopifyAppRoute />}>
+                <Route path="/integrations/shopify/link" element={<ShopifyLink />} />
+              </Route>
               <Route exact path="/signup" element={<Signup />} />
               <Route exact path="/start" element={<Onboarding />} />
               <Route exact path="/google-auth" element={<GoogleAuth />} />

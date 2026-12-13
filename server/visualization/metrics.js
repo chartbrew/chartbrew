@@ -10,14 +10,15 @@ function formatCompactNumber(number) {
   return number.toExponential(2);
 }
 
-function getGrowth(current, previous, invertGrowth) {
+function getGrowth(current, previous, invertGrowth, absoluteBaseline = false) {
   let comparison;
   if (previous === null) {
     comparison = current === 0 ? 0 : 100;
   } else if (previous === 0) {
     comparison = current * 100;
   } else {
-    comparison = ((current - previous) / previous) * 100;
+    const baseline = absoluteBaseline ? Math.abs(previous) : previous;
+    comparison = ((current - previous) / baseline) * 100;
   }
 
   if (invertGrowth) comparison *= -1;

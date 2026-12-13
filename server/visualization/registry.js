@@ -63,6 +63,7 @@ const MARK_DEFINITIONS = Object.freeze({
   kpi: {
     label: "KPI",
     slots: {
+      previous: { kind: "measure", types: ["quantitative"] },
       value: { kind: "measure", required: true, types: ["quantitative"] },
     },
   },

@@ -147,7 +147,7 @@ describe("Data API routes", () => {
     });
 
     return {
-      cdc, chart, connection, customersRequest, dataset, key, ordersRequest, project, team,
+      cdc, chart, connection, customersRequest, dataset, key, ordersRequest, project, team, user,
     };
   }
 
@@ -173,6 +173,104 @@ describe("Data API routes", () => {
         },
       }));
   }
+
+  it("serves self-hosted Shopify reports within the current key's dashboard permissions", async () => {
+    const { project, team, key } = await createFixture();
+    await db.Apikey.update({ scopes: ["data:read"] }, { where: { id: key.id } });
+    const other = await db.Project.create({ name: "Unlisted", team_id: team.id, ghost: false });
+    const catalog = () => authorize(request(app).get("/api/v1/shopify/reports"), key.token);
+    const view = (id) => authorize(request(app).post(`/api/v1/shopify/reports/${id}`), key.token).send({});
+    expect((await catalog().expect(200)).body.reports).toEqual([{ id: project.id, name: project.name }]);
+    expect((await view(project.id).expect(200)).body.id).toBe(project.id);
+    const batch = (filters, variables = {}) => authorize(request(app).post(`/api/v1/shopify/reports/${project.id}`), key.token)
+      .send({ charts: [{ chart_id: 1, filters, variables }] });
+    await batch([], { period: "week" }).expect(403);
+    await batch([{ type: "date" }]).expect(403);
+    await batch([{ type: "field", forceSourceRefresh: true }]).expect(403);
+    await view(other.id).expect(404);
+    await db.Apikey.destroy({ where: { id: key.id } });
+    await catalog().expect(401);
+    await view(project.id).expect(401);
+  });
+
+  it("connects a store to a scoped instance, serves only shown reports and restores managed mode", async () => {
+    const { project, team, key, user } = await createFixture();
+    const owner = { appId: "instance-test", shopId: "gid://shopify/Shop/101", domain: "instance-test.myshopify.com", owner: true, canManageReports: true };
+    const staff = { ...owner, owner: false, canManageReports: false };
+    const url = "https://instance.example.test";
+    // Route the outbound HTTPS hop to the test instance's real Data API.
+    const transport = vi.fn(async (options, policy) => {
+      expect(policy.allowPrivateHost).toBe(false);
+      expect(options.followRedirect).toBe(false);
+      const target = new URL(options.url);
+      expect(target.origin).toBe(url);
+      const call = request(app)[options.method.toLowerCase()](target.pathname).set(options.headers);
+      if (options.body) call.send(options.body);
+      const result = await call;
+      if (result.status !== 200) throw Object.assign(new Error("Instance refused request"), { statusCode: result.status });
+      return result.body;
+    });
+    const transportPath = require.resolve("../../modules/safeRequest");
+    const modulePath = require.resolve("../../apps/shopify/instances");
+    const originalTransport = require.cache[transportPath];
+    const originalModule = require.cache[modulePath];
+    require.cache[transportPath] = { id: transportPath, loaded: true, exports: transport };
+    delete require.cache[modulePath];
+    let instances;
+    try { instances = require(modulePath); } finally {
+      if (originalTransport) require.cache[transportPath] = originalTransport;
+      else delete require.cache[transportPath];
+      if (originalModule) require.cache[modulePath] = originalModule;
+      else delete require.cache[modulePath];
+    }
+    const setup = { mode: "self-hosted", url, key: key.token };
+    await expect(instances.settings(staff, setup)).rejects.toMatchObject({ status: 403 });
+    const saved = await instances.settings(owner, setup);
+    expect(saved.url).toBe(url);
+    expect(saved).not.toHaveProperty("key");
+    await expect(instances.settings(owner, { ...setup, key: "invalid", source: saved.source })).rejects.toMatchObject({ status: 403 });
+    expect(await instances.settings(owner, {})).toEqual(saved);
+    const binding = await instances.current(owner);
+    expect(binding.key).not.toBe(key.token);
+    expect((await instances.list(staff, binding)).reports).toEqual([]);
+    expect((await instances.list(owner, binding)).available).toEqual([{ id: project.id, name: project.name }]);
+    await expect(instances.view(staff, binding, { projectId: project.id })).rejects.toMatchObject({ status: 404 });
+    await instances.change(owner, binding, { action: "show", projectId: project.id });
+    const active = await instances.forRequest(staff, saved.source);
+    expect((await instances.view(staff, active, { projectId: project.id })).id).toBe(project.id);
+    const other = await db.Project.create({ name: "Second report", team_id: team.id, ghost: false });
+    await db.Apikey.update({ project_ids: [project.id, other.id] }, { where: { id: key.id } });
+    await instances.change(owner, active, { action: "show", projectId: other.id });
+    await expect(instances.change(staff, active, { action: "main", projectId: other.id })).rejects.toMatchObject({ status: 403 });
+    await instances.change(owner, active, { action: "main", projectId: other.id });
+    expect((await instances.list(staff, active)).reports.map((item) => item.id)).toEqual([other.id, project.id]);
+    const newKey = await new TeamController().createApiKey(team.id, user, {
+      name: "Replacement", projectIds: [project.id, other.id], scopes: ["data:read"], allProjects: false,
+    });
+    const newSetup = { ...setup, key: newKey.token };
+    // Upgrade an existing binding that predates saved team references.
+    const legacy = { ...await instances.current(owner) };
+    delete legacy.teamRef;
+    await db.ShopifyInstallation.update({ reportInstance: legacy }, { where: { appId: owner.appId, shopId: owner.shopId } });
+    const rotated = await instances.settings(owner, { ...newSetup, source: saved.source });
+    await db.Apikey.destroy({ where: { id: key.id } });
+    const retained = await instances.forRequest(staff, rotated.source);
+    expect((await instances.list(staff, retained)).reports.map((item) => item.id)).toEqual([other.id, project.id]);
+    await expect(instances.forRequest(staff, saved.source)).rejects.toMatchObject({ status: 409 });
+    await db.Apikey.update({ project_ids: [project.id] }, { where: { id: newKey.id } });
+    const narrowed = await instances.settings(owner, { ...newSetup, source: rotated.source });
+    const latest = await instances.forRequest(staff, narrowed.source);
+    expect(latest.reports).toEqual([project.id]);
+    await db.Apikey.update({ project_ids: [] }, { where: { id: newKey.id, team_id: team.id } });
+    expect((await instances.list(staff, latest)).reports).toEqual([]);
+    await expect(instances.view(staff, latest, { projectId: project.id })).rejects.toMatchObject({ status: 404 });
+    const otherTeam = await createFixture();
+    const switched = await instances.settings(owner, { ...setup, source: narrowed.source, key: otherTeam.key.token });
+    expect((await instances.current(owner)).reports).toEqual([]);
+    await instances.settings(owner, { mode: "managed", source: switched.source });
+    expect(await instances.current(owner)).toBeNull();
+    await expect(instances.forRequest(staff, saved.source)).rejects.toMatchObject({ status: 409 });
+  });
 
   it("returns exact joined dataset data and applies runtime filters after the join", async () => {
     const fixture = await createFixture();

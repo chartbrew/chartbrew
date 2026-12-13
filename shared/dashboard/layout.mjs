@@ -137,14 +137,38 @@ export function getLayouts(charts) {
   }));
 }
 
+function arrangeTemplateRows(charts, bp) {
+  let column = 0;
+  let columns = 0;
+  let y = 0;
+  let height = 0;
+
+  return charts.map((chart) => {
+    const count = ["xs", "xxs"].includes(bp) ? 1 : chart.layoutIntent.columns;
+    const { h } = defaultSize(chart, bp);
+    const span = Math.max(1, Math.min(count, chart.layoutIntent.span || 1));
+    if (column + span > columns || count !== columns || h !== height) {
+      y += height;
+      column = 0;
+    }
+    columns = count;
+    height = h;
+    const x = Math.floor(column * cols[bp] / columns);
+    column += span;
+    return { i: String(chart.id), x, y, w: Math.floor(column * cols[bp] / columns) - x, h };
+  });
+}
+
 export function appendCharts(existing, charts, custom = breakpoints) {
   const layouts = getLayouts(existing);
+  const hasTemplateColumns = charts.length > 0 && charts.every((chart) => [1, 2, 3, 4].includes(chart.layoutIntent?.columns));
   const batch = Object.fromEntries(breakpoints.map((bp) => {
+    if (hasTemplateColumns) return [bp, arrangeTemplateRows(charts, bp)];
     const items = charts.map((chart) => ({ i: String(chart.id), ...defaultSize(chart, bp) }));
     return [bp, charts.length > 1 ? autoArrange(items, charts, bp) : arrangeRows(items, bp)];
   }));
   const order = visualOrder(batch.lg).map((item) => item.i);
-  const placed = deriveLayouts(batch, order, custom);
+  const placed = hasTemplateColumns ? batch : deriveLayouts(batch, order, custom);
   const result = {};
   breakpoints.forEach((bp) => {
     const bottom = layouts[bp].reduce((value, item) => Math.max(value, item.y + item.h), 0);

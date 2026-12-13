@@ -292,6 +292,7 @@ export const updateDataRequest = createAsyncThunk(
     });
 
     const response = await fetch(url, { method, body, headers });
+    if (!response.ok) throw new Error("Could not save the request configuration.");
     const responseJson = await response.json();
 
     return responseJson;

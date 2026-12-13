@@ -76,7 +76,8 @@ function buildLegacyEncoding(mark, options) {
     return compactObject({ location: createFieldEncoding(xAxis, "nominal"), value });
   }
   if (mark === "kpi" || mark === "avg" || mark === "gauge") {
-    return compactObject({ value });
+    const previous = mark === "kpi" && options.configuration?.previousPeriodField;
+    return compactObject({ value, previous: previous ? createFieldEncoding(previous, "quantitative", { aggregate: "none" }) : null });
   }
 
   if (mark === "matrix") {

@@ -2,6 +2,9 @@ import {
   beforeAll, describe, expect, it,
 } from "vitest";
 import request from "supertest";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { createRequire } from "module";
 
 import { createTestApp } from "../helpers/testApp.js";
@@ -111,6 +114,102 @@ describe("ChartTemplateRoute", () => {
     expect(response.body[0].slug).toBe("core-revenue");
     expect(response.body[0].datasets.length).toBeGreaterThan(0);
     expect(response.body[0].charts.length).toBeGreaterThan(0);
+  });
+
+  it("adds only the selected Shopify charts, keeps filters, and reuses them on repeated setup", async () => {
+    const { team, project, token } = await seedStripeTemplateSetup(models);
+    const connection = await models.Connection.create(connectionFactory.build({
+      type: "api", subType: "shopify", host: "report-test.myshopify.com", team_id: team.id,
+    }));
+    const add = (chartIds = ["orders_placed"], datasetIds = ["orders_placed"]) => request(app).post(`/team/${team.id}/chart-templates/shopify/store-report/create`)
+      .set("Authorization", `Bearer ${token}`).send({
+        connection_id: connection.id, dashboard: { type: "existing", project_id: project.id },
+        dataset_template_ids: datasetIds, chart_template_ids: chartIds,
+        report_options: { range: { preset: "last_30_complete_days" }, filters: { includeCanceled: false } },
+      }).expect(200);
+    const first = await add();
+    expect((await add()).body).toEqual(first.body);
+    expect(first.body.charts).toHaveLength(1);
+    expect(await models.Chart.count({ where: { project_id: project.id } })).toBe(1);
+    const requests = await models.DataRequest.findAll({ where: { connection_id: connection.id } });
+    expect(requests).toHaveLength(1);
+    expect(requests[0].configuration).toMatchObject({ metric: "orders_placed",
+      range: { preset: "last_30_complete_days" }, filters: { includeCanceled: false } });
+    const original = await models.Chart.findByPk(first.body.charts[0].id);
+    const extended = await add(["orders_placed", "cancellations"], ["orders_placed", "cancellations"]);
+    const additional = extended.body.charts.find(({ template_id }) => template_id === "cancellations");
+    expect((await models.Chart.findByPk(additional.id)).layout.lg).toEqual([0, 2, 6, 2]);
+    expect((await original.reload()).layout.lg).toEqual([0, 0, 6, 2]);
+  });
+
+  it("places the full Shopify Store report on the requested dashboard", async () => {
+    const { team, project, token } = await seedStripeTemplateSetup(models);
+    const connection = await models.Connection.create(connectionFactory.build({
+      team_id: team.id, type: "api", subType: "shopify", host: "store-report.myshopify.com",
+    }));
+    const response = await request(app).post(`/team/${team.id}/chart-templates/shopify/store-report/create`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ connection_id: connection.id, dashboard: { type: "existing", project_id: project.id } })
+      .expect(200);
+
+    expect(response.body.project_id).toBe(project.id);
+    const charts = await models.Chart.findAll({ where: { project_id: project.id } });
+    expect(charts).toHaveLength(15);
+    const kpis = charts.filter((chart) => chart.type === "kpi");
+    expect(kpis.map((chart) => chart.name).sort()).toEqual(["Average order value", "Awaiting shipment", "Canceled orders", "Orders placed", "Total sales"]);
+    expect(kpis.filter((chart) => chart.name !== "Canceled orders").map((chart) => chart.layout.lg).sort((a, b) => a[0] - b[0])).toEqual([
+      [0, 0, 3, 1], [3, 0, 3, 1], [6, 0, 3, 1], [9, 0, 3, 1],
+    ]);
+    const orderKpi = kpis.find((chart) => chart.name === "Orders placed");
+    const cdc = await models.ChartDatasetConfig.findOne({ where: { chart_id: orderKpi.id } });
+    expect(cdc.legend).toBe("Orders · 7 days");
+    expect((await models.DataRequest.findOne({ where: { dataset_id: cdc.dataset_id } })).configuration.mode).toBe("total");
+    expect(charts.map((chart) => chart.name)).toEqual(expect.arrayContaining([
+      "Current order value by day", "Daily cancellations",
+    ]));
+  });
+
+  it("erases derived Shopify reports and keeps the saved chart definition", async () => {
+    const { team, user, project, token } = await seedStripeTemplateSetup(models);
+    const connection = await models.Connection.create(connectionFactory.build({ team_id: team.id, host: "erase.myshopify.com", type: "api", subType: "shopify" }));
+    const response = await request(app).post(`/team/${team.id}/chart-templates/shopify/store-report/create`)
+      .set("Authorization", `Bearer ${token}`).send({ connection_id: connection.id, dashboard: { type: "existing", project_id: project.id },
+        dataset_template_ids: ["orders_placed"], chart_template_ids: ["orders_placed"] }).expect(200);
+    const chart = await models.Chart.unscoped().findByPk(response.body.charts[0].id);
+    const dataRequest = await models.DataRequest.findOne({ where: { connection_id: connection.id } });
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "shopify-erasure-"));
+    const cache = require("../../modules/runtimeCache");
+    const values = new Map();
+    const original = cache.store;
+    cache.store = { get: async (key) => values.get(key), set: async (key, val) => values.set(key, val),
+      del: async (key) => values.delete(key), hgetall: async (key) => values.get(key) || {} };
+    try {
+      const requests = require("../../controllers/DataRequestCacheController");
+      await requests.create(dataRequest.id, { rows: ["order"] });
+      values.set(cache.registryKey("chart", chart.id), { "chart-variant": "1" });
+      values.set("chart-variant", "order");
+      await chart.update({ preparedData: ["order"] });
+      expect((await models.Chart.unscoped().findByPk(chart.id)).preparedData).toEqual(["order"]);
+      await project.update({ currentSnapshot: "uploads/snapshots/snap-example.png" });
+      await fs.mkdir(path.join(root, "uploads/snapshots"), { recursive: true });
+      await fs.mkdir(path.join(root, ".cache"));
+      const image = path.join(root, project.currentSnapshot);
+      const file = path.join(root, ".cache", `chart-${chart.id}.txt`);
+      await fs.writeFile(image, "fixture");
+      await fs.writeFile(file, "fixture");
+      await models.ChartCache.create({ chart_id: chart.id, user_id: user.id, filePath: file });
+      await require("../../apps/shopify/invalidate")(connection.id, root);
+      expect((await models.Chart.unscoped().findByPk(chart.id)).preparedData).toBeNull();
+      expect((await project.reload()).currentSnapshot).toBeNull();
+      expect(await requests.findLast(dataRequest.id)).toBe(false);
+      expect(values.size).toBe(0);
+      await expect(fs.stat(image)).rejects.toMatchObject({ code: "ENOENT" });
+      await expect(fs.stat(file)).rejects.toMatchObject({ code: "ENOENT" });
+      expect(await models.ChartCache.count({ where: { chart_id: chart.id } })).toBe(0);
+    } finally {
+      cache.store = original;
+      await fs.rm(root, { recursive: true, force: true });
+    }
   });
 
   it("lists all built-in templates with connection requirements", async () => {

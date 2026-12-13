@@ -12,14 +12,26 @@ export default ({ mode }) => {
   process.env.VITE_APP_VERSION = process.env.npm_package_version;
 
   return defineConfig({
+    build: { rolldownOptions: { input: { main: "index.html", shopifyReport: "shopify-report.html" } } },
+    experimental: {
+      renderBuiltUrl(filename, { hostId, hostType }) {
+        // The Shopify report and its chunks are also served under the App Home path.
+        if (hostType !== "html") return { relative: true };
+        if (hostId.endsWith("shopify-report.html")) return `./${filename}`;
+        return `/${filename}`;
+      },
+    },
     plugins: [
       react(),
       tailwindcss(),
       {
         name: "kpi-font",
-        transformIndexHtml() {
+        transformIndexHtml(_html, context) {
+          const font = context.filename.endsWith("shopify-report.html")
+            ? { tag: "style", children: `@font-face { font-family: "${kpiFont.family}"; src: url("./assets/kpi.woff2") format("woff2"); font-weight: 600; font-display: swap; }` }
+            : { tag: "link", attrs: { rel: "stylesheet", href: kpiFont.stylesheet } };
           return [
-            { tag: "link", attrs: { rel: "stylesheet", href: kpiFont.stylesheet }, injectTo: "head" },
+            { ...font, injectTo: "head" },
             { tag: "style", children: `:root { --kpi-font-family: "${kpiFont.family}", sans-serif; }`, injectTo: "head" },
           ];
         },

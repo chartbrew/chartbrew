@@ -1,3 +1,4 @@
+const { startShopifyWorker } = require("./apps/shopify/queue");
 const { startSlackWorker } = require("./apps/slack/queue");
 const { processRequest: processSlackRequest } = require("./apps/slack/conversations");
 const { startHomeSuggestions } = require("./crons/homeSuggestions");
@@ -45,6 +46,9 @@ let datasetIntelligenceQueue;
 const setUpQueues = (app) => {
   const queuesToClose = [];
   const workersToClose = [];
+  const shopify = startShopifyWorker();
+  queuesToClose.push(shopify.queue);
+  workersToClose.push(shopify.worker);
   const slack = startSlackWorker(processSlackRequest);
   queuesToClose.push(slack.queue);
   workersToClose.push(slack.worker);

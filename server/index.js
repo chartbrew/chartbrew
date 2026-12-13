@@ -20,6 +20,7 @@ const busboy = require("connect-busboy");
 const settings = require("./settings");
 const routes = require("./api");
 const appsRoutes = require("./apps");
+const shopifyWebhooks = require("./apps/shopify/webhooks");
 
 const { recheckDomains } = require("./modules/teamSso/service");
 const cleanChartCache = require("./modules/CleanChartCache");
@@ -73,10 +74,18 @@ app.settings = settings;
 
 app.set("trust proxy", 1);
 
+app.post("/apps/shopify/webhooks", express.raw({ type: "application/json", limit: "2mb", inflate: false }), async (req, res) => {
+  try {
+    await shopifyWebhooks.receive(req.headers, req.body);
+    return res.sendStatus(200);
+  } catch (error) {
+    return res.sendStatus(error.status || 503);
+  }
+});
 app.use(busboy());
 if (process.env.NODE_ENV !== "production") {
   app.set("trust proxy", true);
-  app.use(morgan("dev", { skip: (req) => req.path.startsWith("/sso/") }));
+  app.use(morgan("dev", { skip: (req) => req.path.startsWith("/sso/") || req.path.startsWith("/apps/shopify/") }));
 }
 app.use(cookieParser());
 app.use(urlencoded({

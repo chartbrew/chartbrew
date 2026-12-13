@@ -47,6 +47,7 @@ function Dataset() {
   const navigate = useNavigate();
   const { search } = useLocation();
   const createInitRef = useRef(null);
+  const queryRef = useRef(null);
   const query = useQuery();
 
   const dataset = useSelector((state) => state.dataset.data.find((d) => `${d.id}` === `${params.datasetId}`));
@@ -179,6 +180,7 @@ function Dataset() {
     setSaveDatasetLoading(true);
 
     try {
+      await queryRef.current?.saveConfigurations();
       await dispatch(updateDataset({
         team_id: team.id,
         dataset_id: dataset.id,
@@ -404,7 +406,7 @@ function Dataset() {
         </div>
       </div>
 
-      <DatasetQuery onUpdateDataset={_onUpdateDataset} />
+      <DatasetQuery key={params.datasetId} ref={queryRef} onUpdateDataset={_onUpdateDataset} />
 
       <DatasetIntelligenceModal
         datasetId={dataset?.id}

@@ -22,5 +22,6 @@ export default function useOrganization(email = "", fallbackTeam) {
     }, input.domain ? 350 : 0);
     return () => { active = false; clearTimeout(timer); };
   }, [key]);
-  return resolved?.key === key ? resolved.value : null;
+  if (!invite && !project && !team && !domain) return null;
+  return resolved?.key === key ? resolved.value : undefined;
 }

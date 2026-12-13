@@ -70,6 +70,10 @@ export const getTeams = createAsyncThunk(
     const response = await fetch(`${API_HOST}/team`, { method: "GET", headers });
     const data = await response.json();
 
+    if (!response.ok || !Array.isArray(data)) {
+      throw new Error("Could not load your teams.");
+    }
+
     return data;
   }
 );

@@ -47,7 +47,7 @@ async function setup() {
       },
     },
     "react-redux": { useDispatch: () => dispatch, useSelector: () => ({ id: 10 }) },
-    "react-router": { Outlet: "outlet", useParams: () => ({ projectId }) },
+    "react-router": { Outlet: "outlet", useParams: () => ({ projectId }), useLocation: () => ({ key: "default" }) },
     "@heroui/react": {
       Alert: Object.assign(() => null, { Indicator: "indicator", Content: "content", Title: "title", Description: "description" }),
       Button: "button",
