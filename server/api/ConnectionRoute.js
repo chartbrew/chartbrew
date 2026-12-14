@@ -142,7 +142,7 @@ module.exports = (app) => {
 
       if (role === "projectAdmin" || role === "projectViewer" || role === "projectEditor") {
         // save the projects in the user object
-        req.user.projects = projects;
+        req.user.projects = Array.isArray(projects) ? projects : [];
         req.user.permittedFields = permission.attributes;
 
         return next();
@@ -158,7 +158,7 @@ module.exports = (app) => {
         req.params.connection_id,
         req.params.team_id
       );
-      if (req.user.projects?.length > 0) {
+      if (Array.isArray(req.user.projects)) {
         const hasProjectAccess = Array.isArray(connection?.project_ids)
           && connection.project_ids.some((projectId) => req.user.projects.includes(projectId));
 

@@ -34,6 +34,9 @@ function Signup() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const org = useOrganization(email);
+  const params = new URLSearchParams(window.location.search);
+  const fromShopify = params.get("shopifyLink") === "1";
+  const returnPath = fromShopify ? "/integrations/shopify/link" : "/";
 
   const getErrorMessage = (resp, fallbackMessage) => {
     return resp?.error?.message || fallbackMessage;
@@ -42,7 +45,6 @@ function Signup() {
   const submitUser = async (e) => {
     e.preventDefault();
 
-    const params = new URLSearchParams(window.location.search);
     const nameError = required(name);
     const emailError = emailValidation(email);
     const passwordError = passwordValidation(password);
@@ -101,7 +103,7 @@ function Signup() {
     }
 
     setLoading(false);
-    navigate("/start?welcome=1");
+    navigate(fromShopify ? returnPath : "/start?welcome=1");
   };
 
   return (
@@ -115,18 +117,20 @@ function Signup() {
           <div className="w-full max-w-md">
             <div className="space-y-2 text-center">
               <h1 className="text-balance text-3xl font-semibold text-foreground">
-                {org?.brand && new URLSearchParams(window.location.search).has("inviteToken") ? "Join " + org.brand.name : "Create your Chartbrew account"}
+                {org?.brand && params.has("inviteToken") ? "Join " + org.brand.name : "Create your Chartbrew account"}
               </h1>
               <p className="text-sm text-muted">
-                Enter your new sign in details
+                {fromShopify
+                  ? "Next, choose a dashboard for your Shopify store."
+                  : "Enter your new sign in details"}
               </p>
             </div>
 
             <div className="h-8" />
 
-            {org && !new URLSearchParams(window.location.search).has("inviteToken") && (
+            {org && !params.has("inviteToken") && (
               <div className="mb-5 grid gap-2">
-                <Button variant="secondary" onPress={() => begin(org.teamId).catch((e) => setSignupError(e.message))}>
+                <Button variant="secondary" onPress={() => begin(org.teamId, false, returnPath).catch((e) => setSignupError(e.message))}>
                   Sign in with your organization
                 </Button>
                 <p className="text-sm text-muted">Ask your team owner for an invitation to join.</p>

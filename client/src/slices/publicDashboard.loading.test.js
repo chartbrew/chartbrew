@@ -7,6 +7,7 @@ import * as toolkit from "@reduxjs/toolkit";
 async function setup(fetch) {
   const context = vm.createContext({ Headers, URLSearchParams, fetch });
   const modules = {
+    "../sources/shopify/shopify-report-access": { readShopifyReport: () => assert.fail("Unexpected Shopify request") },
     "@reduxjs/toolkit": toolkit,
     "../modules/auth": { getAuthToken: () => null },
     "../config/settings": { API_HOST: "https://charts.example" },

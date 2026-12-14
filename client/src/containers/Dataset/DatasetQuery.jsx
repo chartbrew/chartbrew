@@ -1,4 +1,4 @@
-import React, { useState, Fragment, useEffect, useRef } from "react"
+import React, { useState, Fragment, useEffect, useImperativeHandle, useRef } from "react"
 import PropTypes from "prop-types";
 import {
   Button,
@@ -20,7 +20,7 @@ import toast from "react-hot-toast";
 
 import { getTeamConnections, selectConnections } from "../../slices/connection";
 import {
-  updateDataset, createDataRequest, updateDataRequest, deleteDataRequest,
+  updateDataset, createDataRequest, updateDataRequest, deleteDataRequest, runDataRequest,
   selectDataRequests,
   getDataRequestsByDataset,
 } from "../../slices/dataset";
@@ -36,7 +36,7 @@ import { findSourceForConnection, isSourceAiPowered } from "../../sources";
 import ChartbrewAiIcon from "../../components/ChartbrewAiIcon";
 
 function DatasetQuery(props) {
-  const { onUpdateDataset } = props;
+  const { onUpdateDataset, ref } = props;
 
   const [selectedRequest, setSelectedRequest] = useState({});
   const [createMode, setCreateMode] = useState(false);
@@ -44,6 +44,8 @@ function DatasetQuery(props) {
   const [connectionSearch, setConnectionSearch] = useState("");
   const [selectedTab, setSelectedTab] = useState("queryBuilder");
   const connectionListInitRef = useRef(false);
+  const pendingConfigurations = useRef(new Map());
+  const saveQueue = useRef(Promise.resolve());
 
   const { isDark } = useTheme();
   const theme = isDark ? "dark" : "light";
@@ -58,6 +60,38 @@ function DatasetQuery(props) {
   const projects = useSelector(selectProjects);
   const team = useSelector(selectTeam);
   const user = useSelector(selectUser);
+
+  function saveConfigurations(ids = [...pendingConfigurations.current.keys()]) {
+    const save = saveQueue.current.then(async () => {
+      for (const id of ids) {
+        if (!pendingConfigurations.current.has(id)) continue;
+        const configuration = pendingConfigurations.current.get(id);
+        await dispatch(updateDataRequest({
+          team_id: team.id,
+          dataset_id: dataset.id,
+          dataRequest_id: id,
+          data: { configuration },
+        })).unwrap();
+        if (pendingConfigurations.current.get(id) === configuration) pendingConfigurations.current.delete(id);
+      }
+    });
+    saveQueue.current = save.catch(() => {});
+    return save;
+  }
+
+  useImperativeHandle(ref, () => ({ saveConfigurations }));
+
+  async function testConfiguration(id) {
+    await saveConfigurations([id]);
+    const { response, status } = await dispatch(runDataRequest({
+      team_id: team.id,
+      dataset_id: dataset.id,
+      dataRequest_id: id,
+      getCache: false,
+    })).unwrap();
+    if (status.statusCode !== 200) throw new Error("Could not run the data request.");
+    return response.dataRequest.responseData;
+  }
 
   useEffect(() => {
     if (dataset?.id && team?.id && !initRef.current) {
@@ -157,6 +191,7 @@ function DatasetQuery(props) {
       data: dr,
     }))
       .then((data) => {
+        if (data.error) throw new Error(data.error.message);
         const savedDr = data.payload;
         setSelectedRequest(savedDr);
 
@@ -225,6 +260,7 @@ function DatasetQuery(props) {
       }))
         .then(() => {
           // update the dataRequests array
+          pendingConfigurations.current.delete(drId);
           const newDrArray = cloneDeep(dataRequests);
           const newDrs = newDrArray.filter((dr) => dr.id !== drId)
           setDataRequests(newDrs);
@@ -329,6 +365,11 @@ function DatasetQuery(props) {
         dataRequest={dr}
         connection={dr.Connection}
         onChangeRequest={_updateDataRequest}
+        onConfigurationChange={(configuration) => {
+          pendingConfigurations.current.set(dr.id, configuration);
+          _updateDataRequest({ ...dr, configuration });
+        }}
+        onTestConfiguration={() => testConfiguration(dr.id)}
         onSave={_onSaveRequest}
         onDelete={() => _onDeleteRequest(dr.id)}
       />
@@ -643,6 +684,7 @@ function DatasetQuery(props) {
 }
 
 DatasetQuery.propTypes = {
+  ref: PropTypes.object,
   onUpdateDataset: PropTypes.func.isRequired,
 };
 

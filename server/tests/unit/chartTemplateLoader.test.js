@@ -72,6 +72,27 @@ function expectValidLayouts(charts, layouts, existingCharts = []) {
 }
 
 describe("chart template loader", () => {
+  it("keeps Shopify KPIs compact for every chart selection and screen size", () => {
+    const { charts } = loadTemplate("shopify", "store-report");
+    const kpi = charts.find((chart) => chart.type === "kpi");
+    const trend = charts.find((chart) => chart.type === "line");
+    for (const selection of [charts, [kpi, trend], [kpi]]) {
+      const layouts = buildTemplateLayouts(selection);
+      expectValidLayouts(selection, layouts);
+      for (const [bp, columns] of Object.entries(BREAKPOINT_COLS)) {
+        const mobile = ["xs", "xxs"].includes(bp);
+        expect(layouts[kpi.id][bp]).toEqual([0, 0, mobile ? columns : Math.floor(columns / 4), 1]);
+      }
+    }
+    const layout = buildTemplateLayouts(charts);
+    const partial = buildTemplateLayouts([kpi, trend], { custom: ["lg"] });
+    expect(partial[trend.id].md[1]).toBeGreaterThan(partial[kpi.id].md[1]);
+    expect(layout.orders_placed_total.lg).toEqual([3, 0, 3, 1]);
+    expect(layout.open_fulfillment_total.lg).toEqual([9, 0, 3, 1]);
+    expect(layout.total_sales.lg).toEqual([0, 1, 8, 2]);
+    expect(layout.sales_breakdown.lg).toEqual([8, 1, 4, 2]);
+  });
+
   it("loads the Stripe core revenue template", () => {
     const template = loadTemplate("stripe", "core-revenue");
 

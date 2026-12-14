@@ -7,6 +7,7 @@ import * as toolkit from "@reduxjs/toolkit";
 async function setup(fetch) {
   const context = vm.createContext({ Headers, URLSearchParams, fetch });
   const modules = {
+    "../sources/shopify/shopify-report-access": { readShopifyReport: () => assert.fail("Unexpected Shopify request") },
     "../api/dashboardChartBatch": { requestDashboardChartBatch: async (url, options) => {
       const response = await fetch(url, options);
       if (response.status >= 400) throw new Error("Offline");

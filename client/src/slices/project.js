@@ -1,3 +1,4 @@
+import { readShopifyReport } from "../sources/shopify/shopify-report-access";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { getAuthToken } from "../modules/auth";
 import { API_HOST } from "../config/settings";
@@ -245,6 +246,15 @@ export const getPublicDashboard = createAsyncThunk(
     return project;
   }
 );
+
+export const getShopifyReport = createAsyncThunk("project/getShopifyReport", async (_, { dispatch, signal }) => {
+  const project = await readShopifyReport();
+  signal.throwIfAborted();
+  dispatch(setCharts(project.Charts.map((chart) => ({
+    ...chart, initialDataPending: chart.type !== "markdown",
+  }))));
+  return project;
+});
 
 export const getReport = createAsyncThunk(
   "project/getReport",

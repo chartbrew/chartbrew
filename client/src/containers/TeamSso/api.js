@@ -1,5 +1,6 @@
 import { API_HOST } from "../../config/settings";
 import { getAuthToken } from "../../modules/auth";
+import { isConnectionPath } from "../../modules/oauthReturn";
 
 export async function request(path, method = "GET", data) {
   const headers = { "Content-Type": "application/json" };
@@ -25,6 +26,10 @@ export async function begin(teamId, test = false, path = "/") {
 }
 
 export function dashboardLoginPath(pathname, search) {
+  if (isConnectionPath(pathname)) {
+    const query = new URLSearchParams({ returnTo: pathname + search });
+    return "/login?" + query;
+  }
   const project = pathname.match(/^\/(?:dashboard|project)\/(\d+)(?:\/|$)/);
   if (!project) return "/login";
   const query = new URLSearchParams({ project: project[1], returnTo: pathname + search });
@@ -35,12 +40,17 @@ export async function needsDashboardSignIn(pathname, search) {
   const loginPath = dashboardLoginPath(pathname, search);
   if (loginPath === "/login") return false;
   const project = new URL(loginPath, window.location.origin).searchParams.get("project");
+  if (!project) return false;
   const org = await request("/context", "POST", { project });
   if (!org?.required) return false;
+  return !await hasOrganizationSession(org.teamId);
+}
+
+export async function hasOrganizationSession(teamId) {
   try {
-    const session = await request("/" + org.teamId + "/session");
-    return !session.verified;
+    const session = await request("/" + teamId + "/session");
+    return session.verified === true;
   } catch {
-    return true;
+    return false;
   }
 }

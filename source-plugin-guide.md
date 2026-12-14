@@ -386,6 +386,13 @@ Use `layoutIntent` instead of hard-coded grid coordinates:
 
 Supported kinds: `kpi`, `trend`, `comparison`, `table`.
 
+To set how many widgets fit across a template row, set `layoutIntent.columns` on every chart.
+Use 1 to 4 columns. A change in column count or widget height starts a new row.
+Partial selections keep their card widths. Phones use one column.
+Use `layoutIntent.span` to make a chart occupy more than one of those columns.
+For example, a trend with `columns: 3, span: 2` fits beside a table with `columns: 3`.
+Set `defaultSelected: false` on an optional chart when the source template picker supports an initial selection.
+
 ## AI/orchestrator checklist
 
 Pick exactly one runtime AI mode.

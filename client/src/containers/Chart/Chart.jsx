@@ -1082,7 +1082,7 @@ function Chart(props) {
               Go back
             </Button>
             <Button
-              color="danger"
+              variant="danger"
               onPress={_onDeleteChart}
               isPending={chartLoading}
             >

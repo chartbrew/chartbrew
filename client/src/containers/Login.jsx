@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import {
   Button,
   FieldError,
@@ -14,7 +14,7 @@ import {
 } from "@heroui/react";
 import { LuLock, LuMail } from "react-icons/lu";
 
-import { begin } from "./TeamSso/api";
+import { begin, hasOrganizationSession } from "./TeamSso/api";
 import OrganizationLogo from "./TeamSso/OrganizationLogo";
 import useOrganization from "./TeamSso/useOrganization";
 import {
@@ -25,6 +25,7 @@ import {
 } from "../slices/user";
 import { addTeamMember } from "../slices/team";
 import { required, email as validateEmail } from "../config/validations";
+import { getAuthToken } from "../modules/auth";
 import { oauthReturnPath } from "../modules/oauthReturn";
 
 function Login() {
@@ -45,31 +46,46 @@ function Login() {
   const dispatch = useDispatch();
   const org = useOrganization(email);
 
-  const invited = new URLSearchParams(window.location.search).has("inviteToken");
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  const invited = params.has("inviteToken");
+  const returnPath = params.get("shopifyLink") === "1" ? oauthReturnPath(search) : params.get("returnTo") || "/";
   const redirecting = useRef(false);
-  const returnPath = new URLSearchParams(window.location.search).get("returnTo") || "/";
+  const [savedSession, setSavedSession] = useState(null);
+
   useEffect(() => {
-    if (!org?.required || redirecting.current || invited) return;
-    redirecting.current = true;
-    begin(org.teamId, false, returnPath).catch((error) => setErrors({ login: error.message }));
-  }, [org, returnPath, invited]);
+    let active = true;
+    if (invited || !getAuthToken()) {
+      setSavedSession(false);
+    } else {
+      dispatch(relog()).then((result) => {
+        if (active) setSavedSession(Boolean(result.payload?.id));
+      });
+    }
+    return () => { active = false; };
+  }, [dispatch, invited]);
+
+  useEffect(() => {
+    if (invited || org === undefined || savedSession === null) return undefined;
+    let active = true;
+
+    async function resumeSignIn() {
+      if (org?.required && !(savedSession && await hasOrganizationSession(org.teamId))) {
+        if (!active || redirecting.current) return;
+        redirecting.current = true;
+        begin(org.teamId, false, returnPath).catch((error) => setErrors({ login: error.message }));
+      } else if (active && savedSession) {
+        navigate(oauthReturnPath(search), { replace: true });
+      }
+    }
+
+    resumeSignIn();
+    return () => { active = false; };
+  }, [invited, navigate, org, returnPath, savedSession, search]);
 
   const getErrorMessage = (resp, fallbackMessage) => {
     return resp?.error?.message || fallbackMessage;
   };
-
-  useEffect(() => {
-    const attemptRelog = async () => {
-      const resp = await dispatch(relog());
-
-      if (!resp.error && resp.payload?.id) {
-        navigate(oauthReturnPath(window.location.search));
-      }
-    };
-
-    const params = new URLSearchParams(window.location.search);
-    if (!["team", "project", "inviteToken"].some((key) => params.has(key))) attemptRelog();
-  }, [dispatch, navigate]);
 
   const onSendResetRequest = async () => {
     const emailError = validateEmail(resetEmail);
@@ -185,8 +201,6 @@ function Login() {
   const onValidateToken = async (e) => {
     e.preventDefault();
 
-    const params = new URLSearchParams(window.location.search);
-
     setLoading(true);
     setErrors((currentErrors) => ({
       ...currentErrors,
@@ -247,7 +261,7 @@ function Login() {
               <>
                 <div className="space-y-2 text-center">
                   <h1 className="text-balance text-4xl font-semibold text-foreground">
-                    Welcome back
+                    {params.get("shopifyLink") === "1" ? "Connect your Shopify store" : "Welcome back"}
                   </h1>
                   <p className="text-sm text-muted">
                     {org?.brand ? "Sign in to " + org.brand.name : "Sign in to your Chartbrew account"}

@@ -71,7 +71,7 @@ function KpiMode(props) {
             </div>
           </Tooltip.Trigger>
           <Tooltip.Content placement="bottom">
-            {`compared to last ${chart.timeInterval}`}
+            {c.comparisonLabel || `compared to last ${chart.timeInterval}`}
           </Tooltip.Content>
         </Tooltip>
       </div>

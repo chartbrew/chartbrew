@@ -88,6 +88,7 @@ describe("visualization specification", () => {
 
   it("declares semantic slots per mark instead of a universal X/Y contract", () => {
     expect(getMarkDefinition("kpi").slots).toEqual({
+      previous: { kind: "measure", types: ["quantitative"] },
       value: { kind: "measure", required: true, types: ["quantitative"] },
     });
     expect(getMarkDefinition("sankey").slots).toHaveProperty("source");

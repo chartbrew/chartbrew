@@ -1,0 +1,32 @@
+client_id = "REPLACE_WITH_PRODUCTION_CLIENT_ID"
+name = "Chartbrew"
+application_url = "https://production.example.com/apps/shopify/home"
+embedded = true
+
+[access_scopes]
+scopes = "read_orders"
+
+[auth]
+redirect_urls = ["https://production.example.com/apps/shopify/home"]
+
+[webhooks]
+api_version = "2026-10"
+
+[[webhooks.subscriptions]]
+topics = ["orders/create", "orders/updated", "orders/cancelled", "refunds/create", "orders/delete"]
+uri = "/apps/shopify/webhooks"
+include_fields = ["id"]
+
+[[webhooks.subscriptions]]
+topics = ["app/uninstalled"]
+uri = "/apps/shopify/webhooks"
+include_fields = ["id", "myshopify_domain"]
+
+[[webhooks.subscriptions]]
+topics = ["app/scopes_update"]
+uri = "/apps/shopify/webhooks"
+include_fields = ["current"]
+
+[[webhooks.subscriptions]]
+compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
+uri = "/apps/shopify/webhooks"

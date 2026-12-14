@@ -1,0 +1,176 @@
+:root {
+  --ink: #303030;
+  --subdued: #616161;
+  --line: #e3e3e3;
+  --surface: #fff;
+  --muted: #f1f1f1;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font: 400 14px/1.5 system-ui, sans-serif;
+}
+
+s-app-nav:not(:defined), #report [hidden], #status:empty { display: none }
+#status { color: var(--subdued) }
+#report { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px }
+#report :where(h1, h2, p) { margin: 0 }
+#report h1 { font-size: 20px; line-height: 1.25 }
+#report h2 { font-size: 15px; line-height: 1.4; font-weight: 650 }
+#report p { color: var(--subdued); text-wrap: pretty }
+#report :where(a, button):focus-visible { outline: 2px solid #005bd3; outline-offset: 2px }
+#report :where(strong, .item-name) { font-weight: 550; overflow-wrap: anywhere }
+#report s-icon { flex: none; color: var(--subdued) }
+
+.actions, .item-name, .external, .report-toolbar, .item-row, .page-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.report-toolbar, .item-row, .page-header { justify-content: space-between; gap: 12px }
+.report-toolbar { min-width: 0 }
+.report-tabs {
+  display: flex;
+  gap: 4px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 4px;
+  margin: -4px;
+}
+
+.report-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  font: inherit;
+  font-weight: 550;
+  color: var(--subdued);
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.report-tabs button:hover { background: #f7f7f7 }
+.report-tabs button[aria-selected="true"] { color: var(--ink); background: var(--muted) }
+.report-tabs span { max-width: min(32ch, 60vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.shared-report { display: block; width: 100%; min-height: 75vh; height: calc(100dvh - 96px); border: 0; border-radius: 16px }
+#shared-report-panel { position: relative; min-width: 0 }
+.loading { display: grid; place-items: center; min-height: 40vh }
+#shared-report-panel .loading { position: absolute; inset: 0; background: var(--surface); pointer-events: none }
+.admin-page, .setup, .instance-form, .instance-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px }
+.admin-page, .setup { width: 100%; max-width: 920px; margin-inline: auto; gap: 24px }
+.setup { max-width: 680px; padding-block: clamp(8px, 4vw, 48px) }
+.page-header { justify-content: flex-start }
+.page-header .store { margin-inline-start: auto; font-size: 13px; color: var(--subdued); overflow-wrap: anywhere }
+.settings-group { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 32px; align-items: start }
+.settings-group + .settings-group { border-top: 1px solid var(--line); padding-top: 24px }
+.settings-group header { display: grid; gap: 6px; padding-block-start: 12px }
+.surface {
+  min-width: 0;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px #00000012, 0 1px 3px #00000010;
+}
+
+.item-row + .item-row, .external + .external { border-top: 1px solid var(--line) }
+.item-row, .surface > .external { padding-block: 14px }
+.item-row:first-child, .surface > .external:first-child { padding-top: 0 }
+.item-row:last-child, .surface > .external:last-child { padding-bottom: 0 }
+.item-name { min-width: 0; flex: 1 1 160px }
+.item-name span { min-width: 0; overflow-wrap: anywhere }
+.external { color: #005bd3; text-decoration: none; width: fit-content; gap: 6px }
+.external:hover { text-decoration: underline }
+.surface > .external { color: var(--ink); gap: 12px; width: auto; font-weight: 550 }
+.surface > .external s-icon:last-child { margin-inline-start: auto }
+.brand-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(24px, 4vw, 40px);
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+.brand-panel p { max-width: min(44ch, 68%) }
+.pixel-bars { position: absolute; display: flex; align-items: end; bottom: -4px; right: -4px; z-index: -1; gap: 3px }
+.pixel-bars span { width: 9px; background: repeating-linear-gradient(to top, #048bde 0 9px, transparent 9px 12px); opacity: .19 }
+.pixel-bars span:nth-child(3n) { opacity: .35 }
+.pixel-bars span:nth-last-child(3) { background: repeating-linear-gradient(to top, #f17041 0 9px, transparent 9px 12px); opacity: .65 }
+.empty-state { display: grid; justify-items: center; text-align: center; gap: 12px; padding: 48px 16px }
+.empty-state p { max-width: 52ch }
+.report-list { padding: 4px 20px }
+.report-list .item-row { padding-block: 16px }
+.report-list > p { padding-block: 16px }
+.report-list .item-name { flex-basis: 220px }
+.form-actions { justify-content: end }
+.report-group { display: grid; gap: 12px; min-width: 0 }
+.surface > p + .actions { margin-top: 16px }
+@media (max-width: 700px) {
+  .settings-group { grid-template-columns: minmax(0, 1fr); gap: 12px }
+  .settings-group header { padding: 0 }
+  .admin-page { gap: 20px }
+  .surface { padding: 16px }
+  .brand-panel { padding: 24px 24px 40px }
+  .brand-panel p { max-width: 100% }
+  .pixel-bars { right: -12px; transform: scale(.48); transform-origin: right bottom; opacity: .65 }
+  .report-list { padding-block: 0 }
+  .item-row .actions { margin-inline-start: auto }
+  .report-list .item-name { flex-basis: 152px }
+  .report-toolbar > .actions { margin-inline-start: auto }
+  .shared-report { height: calc(100dvh - 144px) }
+}
+
+.setup:has(.sample-report) { max-width: 960px }
+.setup > .actions { justify-content: center }
+.setup-steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  gap: 16px;
+  color: var(--subdued);
+  font-size: 13px;
+}
+.setup-steps li { display: flex; gap: 8px; align-items: center }
+.setup-steps li + li::before { content: ""; width: 32px; height: 1px; background: var(--line); margin-right: 8px }
+.setup-steps span { display: grid; place-items: center; width: 24px; height: 24px; background: var(--muted); border-radius: 50% }
+.setup-steps [aria-current] { color: var(--ink); font-weight: 600 }
+.setup-steps [aria-current] span { background: var(--ink); color: white }
+.setup-panel { display: flex; gap: 32px; align-items: center; padding: clamp(24px, 4vw, 40px) }
+.setup-body { display: grid; gap: 16px; min-width: 0; flex: 1; overflow-wrap: anywhere }
+.setup-body > s-button { justify-self: start }
+#report .setup-body h1 { font-size: clamp(22px, 2.5vw, 30px); margin-top: 8px; text-wrap: balance }
+.setup-hint { font-size: 13px }
+.setup-details { padding: 16px; border-radius: 12px; background: #f7f7f7 }
+.sample-report { flex: 0 0 42%; background: #f6f8fa; border-radius: 16px; padding: 24px; box-sizing: border-box }
+.sample-report .actions { justify-content: space-between; font-size: 13px; color: var(--subdued) }
+.sample-report .actions + .actions { justify-content: start; gap: 4px; margin-block: 16px 12px }
+.sample-report button { background: transparent; border: 0; font: inherit; padding: 6px 12px; border-radius: 8px; color: inherit; cursor: pointer }
+.sample-report button[aria-pressed="true"] { background: white; color: var(--ink); box-shadow: 0 1px 3px #0002; font-weight: 600 }
+.sample-report strong { display: block; line-height: 1.25; font-size: 28px; font-variant-numeric: tabular-nums }
+.sample-plot { display: flex; gap: 8px; color: var(--subdued); font-size: 12px; margin-top: 8px }
+.sample-plot div { display: flex; flex: 1; flex-direction: column; justify-content: end; align-items: center; gap: 6px }
+.sample-plot span { width: 88%; max-width: 40px; border-radius: 4px 4px 0 0; background: #0276be }
+@media (max-width: 740px) {
+  .setup-panel { flex-direction: column; align-items: stretch; gap: 20px; padding: 20px }
+  .setup-steps { gap: 12px; font-size: 12px }
+  .setup-steps li { flex-direction: column; text-align: center; gap: 4px }
+  .setup-steps li + li::before { display: none }
+  .sample-report { padding: 16px }
+  .sample-plot { gap: 4px; font-size: 11px }
+  .sample-plot div { min-width: 0 }
+}
+@media (max-width: 480px) {
+  .setup-details .item-row { display: grid; gap: 4px }
+  .setup-details strong { margin-inline-start: 28px }
+}

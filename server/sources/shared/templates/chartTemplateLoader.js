@@ -156,6 +156,7 @@ function getTemplateSummary(template) {
       description: chart.description,
       icon: chart.icon,
       type: chart.type,
+      ...(chart.defaultSelected === false && { defaultSelected: false }),
       requiredDatasetIds: chart.requiredDatasetIds,
     })),
   };

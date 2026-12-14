@@ -13,6 +13,7 @@ const postgres = require("./plugins/postgres/postgres.plugin");
 const rdspostgres = require("./plugins/rdspostgres/rdspostgres.plugin");
 const rdsmysql = require("./plugins/rdsmysql/rdsmysql.plugin");
 const realtimedb = require("./plugins/realtimedb/realtimedb.plugin");
+const shopify = require("./plugins/shopify/shopify.plugin");
 const stripe = require("./plugins/stripe/stripe.plugin");
 const stripeOfficial = require("./plugins/stripeOfficial/stripeOfficial.plugin");
 const strapi = require("./plugins/strapi/strapi.plugin");
@@ -33,6 +34,7 @@ const sources = [
   rdspostgres,
   rdsmysql,
   realtimedb,
+  shopify,
   stripe,
   stripeOfficial,
   strapi,

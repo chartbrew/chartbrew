@@ -12,6 +12,9 @@ import GaConnectionForm from "./googleAnalytics/googleAnalytics-connection-form"
 import JiraConnectionForm from "./jira/jira-connection-form";
 import McpConnectionForm from "./mcp/mcp-connection-form";
 import StrapiConnectionForm from "./strapi/strapi-connection-form";
+import ShopifyConnectionForm from "./shopify/shopify-connection-form";
+import ShopifyTemplateSetup from "./shopify/shopify-template-setup";
+import ShopifyReportBuilder from "./shopify/shopify-report-builder";
 import StripeConnectionForm from "./stripe/stripe-connection-form";
 import StripeTemplateSetup from "./stripe/stripe-template-setup";
 import StripeOfficialConnectionForm from "./stripeOfficial/stripeOfficial-connection-form";
@@ -84,6 +87,11 @@ const FRONTEND_BY_SOURCE_ID = {
   strapi: {
     ConnectionForm: StrapiConnectionForm,
     DataRequestBuilder: ApiBuilder,
+  },
+  shopify: {
+    ConnectionForm: ShopifyConnectionForm,
+    DataRequestBuilder: ShopifyReportBuilder,
+    ChartTemplateSetup: ShopifyTemplateSetup,
   },
   stripe: {
     ConnectionForm: StripeConnectionForm,

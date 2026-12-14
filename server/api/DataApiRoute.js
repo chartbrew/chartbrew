@@ -1,3 +1,7 @@
+const { createHmac } = require("node:crypto");
+const { requiresRefreshScope } = require("../modules/dataApiValidation");
+const db = require("../models/models");
+const { renderReport } = require("../apps/shopify/reportView");
 const rateLimit = require("express-rate-limit");
 
 const DataApiController = require("../controllers/DataApiController");
@@ -10,6 +14,7 @@ const {
   ensureRequestId,
   sendDataApiError,
   setDataHeaders,
+  serializeDataApiResponse,
 } = require("../modules/dataApiResponse");
 const { failRun, startRun } = require("../modules/updateAudit");
 
@@ -136,6 +141,37 @@ module.exports = (app) => {
   const keyLimiter = createKeyLimiter();
   const access = [requestId, requireEnabled, validateHttpRequest, authLimiter, verifyDataApiKey(), keyLimiter];
 
+  app.get("/api/v1/shopify/reports", ...access, async (req, res) => {
+    try {
+      const { projectIds, teamId } = req.apiKeyAccess;
+      const projects = await db.Project.findAll({ where: { id: projectIds, team_id: teamId, ghost: false },
+        attributes: ["id", "name", "dashboardTitle"], order: [["name", "ASC"]] });
+      const teamRef = createHmac("sha256", process.env.CB_ENCRYPTION_KEY).update(`shopify-report-team:${teamId}`).digest("hex");
+      const body = { teamRef, reports: projects.map((p) => ({ id: p.id, name: p.dashboardTitle || p.name })) };
+      return res.set("Cache-Control", "no-store").type("json").send(serializeDataApiResponse(body).serialized);
+    } catch (error) { return sendDataApiError(req, res, error); }
+  });
+  app.post("/api/v1/shopify/reports/:id", ...access, async (req, res) => {
+    try {
+      const { projectIds, teamId, apiKeyId } = req.apiKeyAccess;
+      const id = Number(req.params.id);
+      if (!projectIds.includes(id)) return res.sendStatus(404);
+      const { charts } = req.body;
+      if (charts !== undefined) {
+        if (!Array.isArray(charts) || charts.some((chart) => !chart || !Array.isArray(chart.filters) || chart.filters.some((filter) => !filter))) {
+          throw new DataApiError("INVALID_REQUEST");
+        }
+        if (!req.apiKeyAccess.scopes.includes("data:refresh") && charts.some(requiresRefreshScope)) {
+          throw new DataApiError("API_KEY_SCOPE_REQUIRED");
+        }
+      }
+      const view = await renderReport({ id, team_id: teamId }, charts, `shopify:key:${apiKeyId}:report:${id}`);
+      return res.set("Cache-Control", "no-store").type("json").send(serializeDataApiResponse(view).serialized);
+    } catch (error) {
+      if (error.publicMessage) return res.status(error.status).json({ error: error.publicMessage });
+      return sendDataApiError(req, res, error);
+    }
+  });
   app.get(
     "/api/v1/teams/:team_id/datasets/:dataset_id/data",
     ...access,
