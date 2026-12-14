@@ -378,8 +378,15 @@ function ConnectionWizard() {
           </div>
           {!helpPanelCollapsed && (
             <div className="h-full overflow-y-auto bg-surface px-3 py-4 dark:bg-gray-800">
-              <div className="flex flex-col gap-2 p-2">
+              <div className="flex flex-col gap-4 p-2">
                 <div className="h-10" />
+
+                {selectedType && (
+                  <HelpBanner
+                    type={selectedSource?.id}
+                    imageUrl={getSourceLogo(selectedSource, isDark)}
+                  />
+                )}
 
                 <Card className="border border-divider shadow-none">
                   <Card.Header className="flex flex-col items-start">
@@ -396,6 +403,8 @@ function ConnectionWizard() {
                     <div className="h-2" />
                     <Input
                       readOnly
+                      aria-label="Team invite link"
+                      variant="secondary"
                       labelPlacement="outside"
                       value={inviteUrl}
                     />
@@ -412,8 +421,6 @@ function ConnectionWizard() {
                     </Button>
                   </Card.Footer>
                 </Card>
-
-                <div className="h-2" />
 
                 <Card className="border border-divider shadow-none">
                   <Card.Header className="flex flex-col items-start">
@@ -436,15 +443,6 @@ function ConnectionWizard() {
                     </Button>
                   </Card.Footer>
                 </Card>
-
-                <div className="h-2" />
-
-                {selectedType && (
-                  <HelpBanner
-                    type={selectedSource?.id}
-                    imageUrl={getSourceLogo(selectedSource, isDark)}
-                  />
-                )}
               </div>
 
             </div>

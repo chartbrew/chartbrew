@@ -39,7 +39,14 @@ async function checkStoreConnection(page, client, connection) {
   const connect = new URL("/integrations/shopify/connect", client).href;
   const credentials = page.getByLabel("App client secret");
   const domain = page.getByLabel("Store domain");
+  const storeUrl = page.getByLabel("Shopify store URL");
+  const settingsLink = page.getByRole("link", { name: "Open Shopify app settings" });
+  const next = page.getByRole("button", { name: "Continue", exact: true });
+  const changeStore = page.getByRole("button", { name: "Change store" });
+  const connectionName = page.getByLabel("Connection name");
   const save = page.getByRole("button", { name: "Save connection" });
+  const newApp = page.getByRole("radio", { name: "No, help me create one" });
+  const existingApp = page.getByRole("radio", { name: "Yes, use an existing app" });
   let submitted;
 
   await page.route("**/apps/shopify/config", (route) => route.fulfill({ json: { clientId: null } }));
@@ -62,8 +69,32 @@ async function checkStoreConnection(page, client, connection) {
 
   await page.goto(new URL("/connections/new", client).href);
   await page.getByRole("button", { name: /^Shopify / }).click();
+  await storeUrl.waitFor();
+  if (await credentials.count() || await newApp.count() || await settingsLink.count()) {
+    throw new Error("Enter the store URL before selecting an app.");
+  }
+  const guide = page.getByRole("link", { name: /How to connect Shopify/ });
+  if (new URL(await guide.getAttribute("href")).pathname !== "/blog/how-to-connect-shopify-to-chartbrew") {
+    throw new Error("Missing Shopify tutorial.");
+  }
+  await storeUrl.fill("fixture.myshopify.com.example.org");
+  await next.click();
+  await page.getByText(/Enter your Shopify admin URL/).waitFor();
+  if (submitted || await settingsLink.count()) throw new Error("An invalid store was accepted.");
+  await storeUrl.fill("https://admin.shopify.com/store/sample-shop/orders?view=all");
+  await storeUrl.press("Enter");
+  if (await settingsLink.getAttribute("href") !== "https://admin.shopify.com/store/sample-shop/settings/apps/development"
+    || await credentials.count() || submitted) {
+    throw new Error("Expected the store's app settings before entering credentials.");
+  }
+  await newApp.press("Space");
+  await page.getByText("https://shopify.dev/apps/default-app-home").waitFor();
+  await page.getByText("read_orders", { exact: true }).waitFor();
+  await page.getByText("Install app", { exact: true }).waitFor();
   await credentials.waitFor();
-  if (await credentials.getAttribute("type") !== "password" || await page.getByText("Connect in Shopify").count()) {
+  if (await connectionName.inputValue() !== "Sample Shop" || await credentials.getAttribute("type") !== "password"
+    || await page.getByText("Connect in Shopify").count()
+    || await page.getByRole("button", { name: /dashboard/i }).count()) {
     throw new Error("Expected only the store's own app credentials.");
   }
   await page.setViewportSize({ width: 390, height: 844 });
@@ -71,23 +102,36 @@ async function checkStoreConnection(page, client, connection) {
     throw new Error("Shopify connection exceeds mobile width.");
   }
   await page.setViewportSize({ width: 1050, height: 820 });
-  await domain.fill("fixture.myshopify.com.example.org");
+  await existingApp.press("Space");
+  await page.getByText("Installs", { exact: true }).waitFor();
+  if (await page.getByText(/Create app manually/).count()) throw new Error("Unexpected app creation steps.");
+  await changeStore.click();
+  await storeUrl.fill("https://Fixture.myshopify.com/");
+  await next.click();
+  if (await connectionName.inputValue() !== "Fixture"
+    || await settingsLink.getAttribute("href") !== "https://admin.shopify.com/store/fixture/settings/apps/development") {
+    throw new Error("Store name or link did not follow the corrected URL.");
+  }
+  await connectionName.fill("Weekly sales");
   await page.getByLabel("App client ID").fill("fixture");
   await credentials.fill("fixture-secret");
-  await save.click();
-  await page.getByText(/Enter your store domain/).waitFor();
-  if (submitted) throw new Error("An invalid store was submitted.");
-  await domain.fill("https://Fixture.myshopify.com/");
+  await changeStore.click();
+  await next.click();
+  if (await connectionName.inputValue() !== "Weekly sales" || await credentials.inputValue() !== "fixture-secret") {
+    throw new Error("Editing the store URL reset the connection details.");
+  }
   await save.click();
   await page.getByRole("region", { name: "Add store charts" }).waitFor();
-  if (submitted.host !== "fixture.myshopify.com" || submitted.username !== "fixture"
-    || submitted.password !== "fixture-secret" || submitted.subType !== "shopify") {
+  if (submitted.host !== "fixture.myshopify.com" || submitted.name !== "Weekly sales" || submitted.username !== "fixture"
+    || submitted.password !== "fixture-secret" || submitted.subType !== "shopify" || "projectId" in submitted) {
     throw new Error("Wrong Shopify connection details.");
   }
 
   await page.goto(new URL("/connections/101", client).href);
   await credentials.waitFor();
-  if (await domain.isEditable() || await credentials.inputValue()) throw new Error("Unexpected editable store or saved secret.");
+  if (await domain.isEditable() || await credentials.inputValue() || await newApp.count()) {
+    throw new Error("Unexpected editable store, saved secret or setup prompt.");
+  }
   await page.getByLabel("Connection name").fill("Renamed store");
   const updated = page.waitForResponse((response) => response.request().method() === "PUT");
   await save.click();
@@ -95,9 +139,18 @@ async function checkStoreConnection(page, client, connection) {
   if (submitted.name !== "Renamed store" || "password" in submitted) throw new Error("A rename must preserve the secret.");
 
   await page.route("**/apps/shopify/config", hostedConfig);
+  await page.goto(new URL("/connections/new?type=shopify", client).href);
+  await storeUrl.fill("fixture.myshopify.com");
+  await next.click();
+  await existingApp.press("Space");
+  await credentials.waitFor();
+  if (await page.getByRole("button", { name: /dashboard/i }).count() || await page.getByText("Connect in Shopify").count()) {
+    throw new Error("The embedded app must not replace the Shopify connection.");
+  }
   await page.goto(settings);
   await page.getByRole("button", { name: "Connect store" }).click();
   await page.getByRole("button", { name: "Connect in Shopify" }).waitFor();
+  await page.getByText("Dashboard to show in Shopify", { exact: true }).waitFor();
   if (await credentials.count()) throw new Error("Managed setup must not ask for credentials.");
 }
 
