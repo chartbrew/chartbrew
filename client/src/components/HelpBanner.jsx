@@ -8,6 +8,14 @@ import { LuGraduationCap } from "react-icons/lu";
 import Row from "./Row";
 
 const bannerData = {
+  shopify: {
+    title: "How to connect Shopify to Chartbrew and build a sales dashboard",
+    description: "Follow the screenshots to set up your Shopify app, connect your store and add sales charts.",
+    url: import.meta.env.DEV
+      ? "http://localhost:3000/blog/how-to-connect-shopify-to-chartbrew"
+      : "https://chartbrew.com/blog/how-to-connect-shopify-to-chartbrew",
+    info: "4 min read",
+  },
   api: {
     title: "Learn how to visualize your API data with Chartbrew",
     description: "Chartbrew can connect to your API data and create charts that tell you more about your data.",
@@ -103,28 +111,12 @@ const bannerData = {
 function HelpBanner(props) {
   const { type, imageUrl } = props;
 
-  const _onOpenHelp = () => {
-    // open the url in a new tab
-    window.open(bannerData[type].url, "_blank");
-  };
-
   if (!bannerData[type]) {
     return null;
   }
 
   return (
-    <Card
-      role="button"
-      tabIndex={0}
-      onClick={() => _onOpenHelp()}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          _onOpenHelp();
-        }
-      }}
-      className="max-w-[400px] cursor-pointer transition-opacity hover:opacity-90 border border-divider shadow-none"
-    >
+    <Card className="relative max-w-[400px] transition-opacity hover:opacity-90 border border-divider shadow-none">
       <Card.Header>
         <div className="mb-1">
           <img
@@ -137,7 +129,7 @@ function HelpBanner(props) {
         </div>
         <Card.Title>
           <Link
-            className="font-semibold"
+            className="static font-semibold after:absolute after:inset-0"
             href={bannerData[type].url}
             target="_blank"
             rel="noopener"

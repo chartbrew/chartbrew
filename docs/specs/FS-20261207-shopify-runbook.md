@@ -4,15 +4,18 @@
 
 1. Build the client with `npm --prefix client run build`. Apply the normal migrations with `npm --prefix server run db:migrate` on the target database before the updated API and worker start. Keep Redis and the Shopify report worker running for order imports.
 2. Leave `CB_SHOPIFY_CLIENT_ID` and `CB_SHOPIFY_CLIENT_SECRET` unset on this deployment. Keep the development app credentials in the QA environment only. Do not disable the Shopify source. It supplies the connection, datasets and chart template.
-3. Check **Integrations**. There should be no Shopify panel. Opening `/integrations/shopify/connect` should return to Integrations. Check **Connections → Create connection → Shopify**. It should ask for the store's own app credentials.
+3. Check **Integrations**. There should be no Shopify panel. Opening `/integrations/shopify/connect` should return to Integrations. **Connections → Create connection → Shopify** should ask for the Shopify store URL first. Neither app setup option should ask for a dashboard.
 4. On a local test system with the client running, run `node server/scripts/shopify-browser-check.js --connection-only` from the repository root. This uses sample data and a simulated configuration. The full browser test also needs the configured development app and built report viewer.
+5. Before deploying the updated help panel, verify that the [Shopify tutorial](https://chartbrew.com/blog/how-to-connect-shopify-to-chartbrew) is public. The local client links to the draft on the local marketing site.
 
 ### Connect a store with its own Shopify app
 
-1. Use a store and app owned by the same Shopify organization. In the [Shopify Dev Dashboard](https://dev.shopify.com/dashboard), give the app permission to read orders (`read_orders`), release the version and install it on the store. See [Shopify's requirements for client credentials](https://shopify.dev/docs/apps/build/authentication-authorization/client-credentials-grant).
-2. In the app, open **Settings → Credentials**. As a Chartbrew team owner or admin, open **Connections → Create connection → Shopify**. Enter the store's `myshopify.com` domain, client ID and secret. Keep each secret in its own connection.
-3. Select **Save connection**. Chartbrew checks order access and opens the store template. Select a dashboard and the charts, then select **Add to dashboard**. Open the saved connection to preview orders or create a dataset.
-4. To rotate a secret, edit that connection. Leave the secret blank to keep it when you rename the connection. Enter a new secret if the client ID changes. Create a separate connection for a different store.
+1. As a Chartbrew team owner or admin, open **Connections → Create connection → Shopify**. Paste the Shopify admin URL or the store's `myshopify.com` domain and select **Continue**.
+2. Confirm the domain. Select **Open Shopify app settings → Build apps in Dev Dashboard** and open **Apps**. The same [Shopify organization must own the store and the app](https://shopify.dev/docs/apps/build/authentication-authorization/client-credentials-grant).
+3. In Chartbrew, choose the new or existing app option. Follow the instructions to check that the app has `read_orders` access and is installed on the store.
+4. Copy the client ID and secret from the app's **Settings → Credentials** into Chartbrew. Check the suggested connection name and select **Save connection**.
+5. Chartbrew checks order access and opens the store template. Select a dashboard and the charts, then select **Add to dashboard**. Open the saved connection to preview orders or create a dataset.
+6. To rotate a secret, edit that connection. Leave the secret blank to keep it when you rename the connection. Enter a new secret if the client ID changes. Create a separate connection for a different store.
 
 Use these steps for both Chartbrew Cloud and self-hosted Chartbrew.
 
@@ -36,12 +39,12 @@ The scheduled check submits a one-time Redis job and waits for the normal refres
 ## Later release · Set up the embedded app for testing
 
 1. Open the [Shopify Dev Dashboard](https://dev.shopify.com/dashboard). In **Apps**, select a dedicated development app for the hosted installation test.
-2. Open the app, then **Settings → Credentials**. Copy **Client ID** to `CB_SHOPIFY_CLIENT_ID` and **Secret** to `CB_SHOPIFY_CLIENT_SECRET` in the ignored root `.env`. Both values belong on the server and its workers. The merchant does not enter them in Chartbrew. For an own-store connection, choose **Use my own app** in Chartbrew and enter the installed app credentials there instead.
+2. Open the app, then **Settings → Credentials**. Copy **Client ID** to `CB_SHOPIFY_CLIENT_ID` and **Secret** to `CB_SHOPIFY_CLIENT_SECRET` in the ignored root `.env`. Both values belong on the server and its workers. The merchant does not enter them in Chartbrew. **Connections → Shopify** always uses the store's own app.
 3. Use a controlled HTTPS hostname that Shopify admin can reach. Route the Shopify app paths to the Chartbrew API. For a local test, `node scripts/shopify-dev-callback.js 4127` supplies a loopback proxy for the permitted paths. A public ingress requires its own authorization. Keep authorization headers, App Home query strings, webhook bodies and signed download URLs out of ingress logs.
 4. Copy `server/apps/shopify/shopify.app.development.toml.example` into a Shopify CLI app project as `shopify.app.development.toml`. Replace the client ID and the two example URLs. Use the development app’s credentials. The version declares an embedded App Home, managed installation, `read_orders`, and the webhook endpoint. The production example is a separate file. Review API version changes in both configuration files and `shopify.client.js` together. [Shopify app configuration](https://shopify.dev/docs/apps/build/cli-for-apps/app-configuration)
 5. In a fresh checkout, install dependencies in `server/` and `client/`. Check the target development database before running `npm run db:migrate` in `server/`. The normal API starts the Shopify BullMQ worker five seconds after startup in its primary process. Use the existing Chartbrew database, Redis and encryption configuration. Set `VITE_APP_API_HOST` and `VITE_APP_CLIENT_HOST` to the full API and client URLs. Restart the development API after changing its environment.
 6. From the Dev Dashboard choose the **development app**, select **Test on development store** or **Install app**, and select the intended development store. Confirm the app name and the order read permission on the Shopify consent page. Follow the first installation steps below.
-7. Test the other entry point with **Connections → Shopify** in Chartbrew. Enter the canonical store domain, select the dashboard, then **Connect in Shopify**. The pending request expires after ten minutes. Chartbrew checks the originating user, dashboard and store when the merchant returns.
+7. Open **Integrations → Shopify → Connect store** in Chartbrew. Enter the store domain, select the dashboard to show in Shopify, then select **Connect in Shopify**. The pending request expires after ten minutes. Chartbrew checks the originating user, dashboard and store when the merchant returns.
 8. For the public distribution test, request protected order data in the app’s API access settings. The source requests orders, amounts, payment status and fulfillment quantities. The optional destination report reads the shipping country. It does not retain street addresses or customer contact details. Capture the effective scope and test one restricted staff account. [Protected customer data](https://shopify.dev/docs/apps/launch/protected-customer-data)
 
 ## First installation from Shopify
