@@ -10,6 +10,7 @@ const googleAnalyticsProtocol = require("../../sources/plugins/googleAnalytics/g
 const jiraConnection = require("../../sources/plugins/jira/jira.connection");
 const jiraProtocol = require("../../sources/plugins/jira/jira.protocol");
 const mcpProtocol = require("../../sources/plugins/mcp/mcp.protocol");
+const shopifyProtocol = require("../../sources/plugins/shopify/shopify.protocol");
 const { sanitizeTool } = require("../../sources/plugins/mcp/mcp.policy");
 const stripeOfficialProtocol = require("../../sources/plugins/stripeOfficial/stripeOfficial.protocol");
 const apiProtocol = require("../../sources/shared/protocols/api.protocol");
@@ -53,6 +54,7 @@ const SOURCE_OWNED_IDS = [
   "jira",
   "mcp",
   "realtimedb",
+  "shopify",
   "stripeOfficial",
 ];
 
@@ -103,7 +105,7 @@ function expectDataRequestContract(sourceId, plan) {
   expect(sourceId !== "firestore" || hasQuery).toBe(true);
   expect(!["api", "customerio", "realtimedb"].includes(sourceId) || hasRoute).toBe(true);
   expect(!["api", "customerio"].includes(sourceId) || hasMethod).toBe(true);
-  expect(!["googleAnalytics", "jira", "mcp", "stripeOfficial"].includes(sourceId) || hasConfiguration).toBe(true);
+  expect(!["googleAnalytics", "jira", "mcp", "shopify", "stripeOfficial"].includes(sourceId) || hasConfiguration).toBe(true);
 }
 
 function expectChartPlanContract(plan) {
@@ -144,7 +146,7 @@ async function planFixture(fixture) {
 }
 
 async function validateFixturePlan({ source, sourceId, payload, plan }) {
-  if (["googleAnalytics", "jira", "stripeOfficial"].includes(sourceId)) {
+  if (["googleAnalytics", "jira", "shopify", "stripeOfficial"].includes(sourceId)) {
     return source.backend.ai.validateConfiguration(plan.configuration);
   }
 
@@ -172,6 +174,11 @@ async function validateFixturePlan({ source, sourceId, payload, plan }) {
 }
 
 const plannerContractFixtures = [{
+  name: "Shopify sales over time",
+  sourceId: "shopify",
+  payload: { question: "Chart daily Shopify sales for the last 30 days" },
+  expectedChartSpec: { type: "line", xAxis: "root[].period", yAxis: "root[].value", timeInterval: "day" },
+}, {
   name: "GA4 timeseries",
   sourceId: "googleAnalytics",
   payload: {
@@ -305,6 +312,7 @@ const plannerContractFixtures = [{
 }];
 
 const toolHarnessConnections = {
+  shopify: { id: 109, team_id: TOOL_TEAM_ID, type: "api", subType: "shopify", active: true },
   api: {
     id: 101,
     team_id: TOOL_TEAM_ID,
@@ -530,6 +538,22 @@ function setupStripeOfficialToolRuntime() {
 }
 
 const compactToolFixtures = [{
+  sourceId: "shopify",
+  question: "Show daily Shopify orders",
+  resource: "orders_placed",
+  previewConfiguration: {
+    source: "shopify", metric: "orders_placed", resource: "orders", mode: "metric",
+    range: { preset: "last_7_complete_days" },
+  },
+  setup() {
+    vi.spyOn(shopifyProtocol, "previewDataRequest").mockResolvedValue({
+      responseData: {
+        data: Array.from({ length: 7 }, (_, i) => ({ period: `2026-12-0${i + 1}`, value: i })),
+        metadata: { currency: "USD", timeZone: "UTC" },
+      },
+    });
+  },
+}, {
   sourceId: "api",
   question: "Show orders over time",
   resource: "/orders",

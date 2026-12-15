@@ -68,6 +68,10 @@ async function createDashboardFromTemplate(payload) {
     resolvedVariableDefaults = prepared?.variableDefaults || resolvedVariableDefaults;
   }
 
+  const prepareReportOptions = source.backend?.ai?.prepareReportOptions;
+  const reportOptions = prepareReportOptions?.({ question: original_question, options: payload.report_options });
+  if (reportOptions?.needs_user_input) return reportOptions;
+
   const result = await chartTemplateController.createFromTemplate(
     normalizedTeamId,
     source_id,
@@ -78,6 +82,7 @@ async function createDashboardFromTemplate(payload) {
       dataset_template_ids,
       chart_template_ids,
       variable_defaults: resolvedVariableDefaults,
+      ...(reportOptions && { report_options: reportOptions }),
     },
     { id: Number(user_id) },
   );
@@ -85,6 +90,7 @@ async function createDashboardFromTemplate(payload) {
   return {
     status: "ok",
     dashboard_created: true,
+    ...(reportOptions && { report_options: reportOptions }),
     source: source_id,
     template_slug,
     project_id: result.project_id,

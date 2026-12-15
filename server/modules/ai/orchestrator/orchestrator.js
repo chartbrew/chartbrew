@@ -1301,6 +1301,25 @@ async function availableTools({ activeChartId } = {}) {
           },
           dataset_template_ids: { type: "array", items: { type: "string" }, description: "Optional selected dataset template ids. Omit to create all datasets in the template." },
           chart_template_ids: { type: "array", items: { type: "string" }, description: "Optional selected chart template ids. Omit to create all charts in the template." },
+          report_options: {
+            type: "object",
+            description: "Shopify store report options. Use the requested dates and order filters. Omit unspecified options.",
+            properties: {
+              range: {
+                type: "object",
+                description: "Use a rolling preset or inclusive start and end dates in YYYY-MM-DD format.",
+                properties: {
+                  preset: { type: "string", enum: ["last_7_complete_days", "last_30_complete_days"] },
+                  start: { type: "string" },
+                  end: { type: "string" },
+                },
+              },
+              filters: {
+                type: "object",
+                properties: { includeTest: { type: "boolean" }, includeCanceled: { type: "boolean" } },
+              },
+            },
+          },
           variable_defaults: { type: "object", description: "Default values for template variable bindings, for example { projects: 'CHART', sprint_id: '123' } for Jira templates." }
         },
         required: ["source_id", "template_slug", "connection_id", "dashboard"]
@@ -1657,6 +1676,7 @@ ${ENTITY_CREATION_RULES}
      * Call source_validate_configuration or source_preview_configuration when you need validation, compact rows, or warnings before answering
      * For charts, pass the planned configuration to create_temporary_chart by default
      * For full single-source dashboard requests, call source_recommend_templates or source_list_templates, then create_dashboard_from_template with a source-owned template slug
+     * For Shopify, use the store-report template for dashboards. Pass requested dates and filters in report_options. For individual metrics, use source_plan_dataset and source_preview_configuration. Keep the returned configuration and chart bindings. Report incomplete history or a failed refresh before interpreting results.
      * For mixed-source dashboard requests, inspect the relevant sources and prepare useful charts before calling create_dashboard, then add each requested chart to that returned project_id. Use create_dashboard_from_template with dashboard.type="existing" for source-owned template sections, and create_dashboard_chart for custom charts from databases or source-owned planned configurations.
      * If the user explicitly names a dashboard/project, create the dataset with create_dataset and then place the chart with create_chart using the planned chartSpec bindings
      * For MCP dataset creation, use source_plan_dataset with overrides.generate=true and a complete request including source scope, metric, grouping, filters, and dates. This uses approved discovery tools and tests the generated request. If explicit arguments are incomplete, use the returned input schema and requiredContext to fill them or use generation. Never ask the user to write query arguments that can be discovered or derived.

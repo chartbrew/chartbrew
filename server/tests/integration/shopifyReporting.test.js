@@ -5,10 +5,14 @@ import { testDbManager } from "../helpers/testDbManager.js";
 import { getModels } from "../helpers/dbHelpers.js";
 import { connectionFactory } from "../factories/connectionFactory.js";
 import { teamFactory } from "../factories/teamFactory.js";
+import { userFactory } from "../factories/userFactory.js";
 
 const require = createRequire(import.meta.url);
 const client = require("../../sources/plugins/shopify/shopify.client");
 const { sync, report } = require("../../sources/plugins/shopify/shopify.sync");
+const createDashboardFromTemplate = require("../../modules/ai/orchestrator/tools/createDashboardFromTemplate");
+const createDataset = require("../../modules/ai/orchestrator/tools/createDataset");
+const { sourceRecommendTemplates, sourcePlanDataset, sourcePreviewConfiguration } = require("../../modules/ai/orchestrator/tools/sourceTools");
 const zone = "America/New_York";
 const day1 = DateTime.now().setZone(zone).minus({ days: 5 }).startOf("day");
 const day2 = day1.plus({ days: 1 });
@@ -40,6 +44,31 @@ describe("Shopify reporting database", () => {
     }));
   });
   afterEach(() => vi.restoreAllMocks());
+
+  it("installs the requested Shopify period and order filters through the orchestrator", async () => {
+    const user = await models.User.create(userFactory.build());
+    await models.TeamRole.create({ team_id: connection.team_id, user_id: user.id, role: "teamOwner" });
+    const args = { team_id: connection.team_id, user_id: user.id, source_id: "shopify", connection_id: connection.id };
+    const { recommendations } = await sourceRecommendTemplates(args);
+    const result = await createDashboardFromTemplate({
+      ...args,
+      template_slug: recommendations[0].slug,
+      dashboard: { type: "new", name: "Shopify sales" },
+      original_question: "Create a Shopify dashboard for the last 30 days excluding canceled orders",
+      report_options: { filters: { includeTest: true } },
+    });
+
+    expect(result.charts).toHaveLength(recommendations[0].charts.length);
+    const requests = await models.DataRequest.findAll({ where: { connection_id: connection.id } });
+    expect(requests).toHaveLength(recommendations[0].datasets.length);
+    for (const request of requests) {
+      expect(request.configuration).toMatchObject({
+        source: "shopify",
+        range: { preset: "last_30_complete_days" },
+        filters: { includeCanceled: false, includeTest: true },
+      });
+    }
+  });
 
   it("keeps published coverage and falls back to pages after an incomplete bulk export", async () => {
     const original = order("1", "5.00");
@@ -104,6 +133,20 @@ describe("Shopify reporting database", () => {
     expect(await values({ metric: "cancellations" })).toEqual([0, 1, 0]);
     expect(await values({ metric: "successful_refunds", resource: "refunds" })).toEqual([0, 0, 3]);
     expect(await values({ metric: "open_fulfillment", resource: "fulfillment" })).toEqual([0, 0, 1]);
+
+    const args = { team_id: connection.team_id, connection_id: connection.id };
+    const plan = await sourcePlanDataset({
+      ...args,
+      question: "Daily Shopify orders including test orders and excluding cancelled orders",
+      overrides: { range: config.range },
+    });
+    const preview = await sourcePreviewConfiguration({ ...args, configuration: plan.configuration });
+    expect(preview.rows.map((row) => row.value)).toEqual([28, 0, 0]);
+    const dataset = await createDataset({ ...args, name: plan.datasetName, configuration: plan.configuration });
+    const request = await models.DataRequest.findByPk(dataset.data_request_id);
+    expect(request.configuration).toEqual(plan.configuration);
+    expect((await report(connection, request.configuration)).data).toEqual(preview.rows);
+
     await sync(connection, { repair: true });
     const delta = { ...ordinary, currentTotalPriceSet: money("12.50") };
     query.mockImplementation(async (document, vars) => {

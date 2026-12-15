@@ -21,6 +21,10 @@ function reportOptions(config, zone, now) {
   if (Object.hasOwn(salesMetrics, config.metric) && (config.mode === "rows" || (metric.grouped && config.mode !== "metric"))) {
     throw new Error("Select a supported sales view.");
   }
+  return { metric, ...reportPeriod(config, zone, now) };
+}
+
+function reportPeriod(config, zone, now) {
   const filters = config.filters || {};
   if (Object.entries(filters).some(([k, v]) => !["includeTest", "includeCanceled"].includes(k) || typeof v !== "boolean")) {
     throw new Error("Select valid order filters.");
@@ -43,7 +47,7 @@ function reportOptions(config, zone, now) {
   }
   if (!start.isValid || !end.isValid || end <= start || end > today.plus({ days: 1 })
     || end.diff(start, "days").days > 366) throw new Error("Select a valid reporting period of up to one year.");
-  return { start, end, metric, filters };
+  return { start, end, filters };
 }
 
 function buildReport(orders, config, shop, coverage, now = new Date()) {
@@ -135,9 +139,10 @@ function buildReport(orders, config, shop, coverage, now = new Date()) {
   return {
     data,
     metadata: { shopId: shop.id, timeZone: shop.ianaTimezone, currency: shop.currencyCode, coverage,
+      ...(!backlog && { complete: complete(start, end) }),
       comparison, previousStart: previousStart.toISODate(), previousEnd: start.minus({ days: 1 }).toISODate(), metric: config.metric, start: start.toISODate(), endExclusive: end.toISODate(),
       ...(metric.resource === "refunds" || backlog ? { basis: "Orders in the imported history" } : {}) },
   };
 }
 
-module.exports = { METRICS, buildReport, reportOptions };
+module.exports = { METRICS, buildReport, reportOptions, reportPeriod };
