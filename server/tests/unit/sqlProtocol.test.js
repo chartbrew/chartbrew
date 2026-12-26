@@ -177,6 +177,27 @@ describe("shared SQL protocol", () => {
     expect(closed).toBe(true);
   });
 
+  it("propagates a failed query after asynchronous cleanup", async () => {
+    const error = new Error("Query failed");
+    const connection = {
+      query: vi.fn().mockRejectedValue(error),
+      close: vi.fn(() => new Promise((resolve) => setImmediate(resolve))),
+    };
+    const execution = require("../../modules/sourceExecution");
+    const run = vi.spyOn(execution, "runSourceExecution").mockImplementation((_options, operation) => operation());
+    const { mockedSqlProtocol, restore } = requireSqlProtocolWithConnection(connection);
+    try {
+      await expect(mockedSqlProtocol.runDataRequest({
+        connection: { type: "postgres" },
+        dataRequest: { query: "SELECT 1" },
+      })).rejects.toBe(error);
+      expect(connection.close).toHaveBeenCalledOnce();
+    } finally {
+      run.mockRestore();
+      restore();
+    }
+  });
+
   it("rejects missing SQL queries before Sequelize receives a null query", () => {
     expect(() => {
       sqlProtocol.getQueryToExecute({

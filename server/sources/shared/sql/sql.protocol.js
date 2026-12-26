@@ -240,7 +240,7 @@ async function runDataRequest({
       cacheHit: false,
       connectionType,
     });
-    return Promise.reject(error);
+    throw error;
   } finally {
     await closeSqlConnection(dbConnection);
   }

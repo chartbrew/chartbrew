@@ -1,4 +1,5 @@
 const { teamRoles } = require("../../shared/roles.json");
+const { canUseConnections } = require("../modules/connectionAccess");
 const { withSourceExecutionContext } = require("../modules/sourceExecution");
 const homeSuggestions = require("../modules/ai/homeSuggestions/service");
 const DatasetController = require("../controllers/DatasetController");
@@ -223,12 +224,15 @@ module.exports = (app) => {
     req.body.yAxis = req.body.yAxis || req.body.metric;
     req.body.yAxisOperation = req.body.yAxisOperation || req.body.metricOperation;
 
-    return datasetController.createWithDataRequests(req.body)
+    return datasetController.createWithDataRequests(req.body, { projectIds: req.user.projects })
       .then((dataset) => {
         homeSuggestions.recordUserActivity(Number(req.params.team_id), req.user.id, [{ entityType: "dataset", entityId: dataset.id }]);
         return res.status(200).send(dataset);
       })
       .catch((err) => {
+        if (err.message === "403") {
+          return res.status(403).json({ message: "Access denied" });
+        }
         if (err && err.message && err.message === "401") {
           return res.status(401).send(err);
         }
@@ -323,12 +327,18 @@ module.exports = (app) => {
   });
   // ----------------------------------------------------
 
+  const checkRequestConnections = async (req, res, next) => {
+    const ids = req.dataset.DataRequests.map((request) => request.connection_id);
+    if (!await canUseConnections(ids, req.params.team_id, req.user.projects)) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+    return withSourceExecutionContext({ activity: "preview", teamId: req.params.team_id }, next);
+  };
+
   /*
   ** [DEPRECATED] Route to run the request attached to the dataset
   */
-  app.get(`${root}/:dataset_id/request`, verifyToken, checkPermissions("readAny"), ensureDatasetBelongsToTeam, (req, res, next) => {
-    return withSourceExecutionContext({ activity: "preview", teamId: req.params.team_id }, next);
-  }, (req, res) => {
+  app.get(`${root}/:dataset_id/request`, verifyToken, checkPermissions("readAny"), ensureDatasetBelongsToTeam, checkRequestConnections, (req, res) => {
     return datasetController.runRequest(
       {
         dataset_id: req.params.dataset_id,
@@ -375,9 +385,7 @@ module.exports = (app) => {
   /*
   ** [NEW] Route to run the request attached to the dataset
   */
-  app.post(`${root}/:dataset_id/request`, verifyToken, checkPermissions("readAny"), ensureDatasetBelongsToTeam, (req, res, next) => {
-    return withSourceExecutionContext({ activity: "preview", teamId: req.params.team_id }, next);
-  }, (req, res) => {
+  app.post(`${root}/:dataset_id/request`, verifyToken, checkPermissions("readAny"), ensureDatasetBelongsToTeam, checkRequestConnections, (req, res) => {
     return datasetController.runRequest({
       dataset_id: req.params.dataset_id,
       chart_id: req.body.chart_id,

@@ -120,7 +120,7 @@ module.exports = (app) => {
 
     if (teamRole?.projects?.length > 0) {
       const hasProjectAccess = teamRole.projects.some((projectId) => `${projectId}` === `${project.id}`);
-      if (hasProjectAccess || project.ghost) {
+      if (hasProjectAccess && !project.ghost) {
         user.projects = teamRole.projects;
         return true;
       }
@@ -241,9 +241,10 @@ module.exports = (app) => {
       // check if the alert is part of a chart in the right project
       if (chartId && req.params.alert_id) {
         const alert = await alertController.findById(req.params.alert_id);
-        if (alert.chart_id.toString() !== chartId.toString()) {
+        if (!alert || String(alert.chart_id) !== chartId) {
           return res.status(403).json({ message: "Access denied" });
         }
+        req.alert = alert;
       }
 
       // check if the cdc is part of a chart in the right project
@@ -266,7 +267,7 @@ module.exports = (app) => {
       if (teamRole?.projects?.length > 0) {
         if (projectId) {
           const filteredProjects = teamRole.projects.filter((o) => `${o}` === `${projectId}`);
-          if (filteredProjects.length === 0 && !project.ghost) {
+          if (project.ghost || filteredProjects.length === 0) {
             return res.status(403).json({ message: "Access denied" });
           }
         }
@@ -346,7 +347,7 @@ module.exports = (app) => {
 
             if (teamRole?.projects?.length > 0) {
               const hasProjectAccess = teamRole.projects.some((projectId) => `${projectId}` === `${project.id}`);
-              if (hasProjectAccess || project.ghost) {
+              if (hasProjectAccess && !project.ghost) {
                 req.user.projects = teamRole.projects;
                 return next();
               }
@@ -644,16 +645,19 @@ module.exports = (app) => {
   /*
   ** Route to test a query before saving
   */
-  app.post("/project/:project_id/chart/test", verifyToken, checkPermissions("updateOwn"), (req, res) => {
-    return chartController.testQuery(req.body, req.params.project_id)
+  app.post("/project/:project_id/chart/test", verifyToken, checkPermissions("updateOwn", "dataRequest"), (req, res) => {
+    return chartController.testQuery(req.body, req.params.project_id, req.user)
       .then((data) => {
         return res.status(200).send(data);
       })
       .catch((error) => {
+        if (error.message === "403") {
+          return res.status(403).json({ message: "Access denied" });
+        }
         if (error.message === "401") {
           return res.status(401).send({ error: "Not authorized" });
         }
-        if (error.message.indexOf("413") > -1) {
+        if (error.message?.includes("413")) {
           return res.status(413).send(error);
         }
         return res.status(400).send(error);
@@ -664,7 +668,7 @@ module.exports = (app) => {
   /*
   ** Route to test a query before saving
   */
-  app.post("/project/:project_id/chart/preview", verifyToken, checkPermissions("updateOwn"), (req, res) => {
+  app.post("/project/:project_id/chart/preview", verifyToken, checkPermissions("updateOwn", "dataRequest"), (req, res) => {
     let chart = req.body;
     if (chart.chart) chart = chart.chart; // eslint-disable-line
     return chartController.previewChart(
@@ -679,6 +683,9 @@ module.exports = (app) => {
         return res.status(200).send(chart);
       })
       .catch((error) => {
+        if (error.message === "403") {
+          return res.status(403).json({ message: "Access denied" });
+        }
         if (error.message === "401") {
           return res.status(401).send({ error: "Not authorized" });
         }
@@ -1189,57 +1196,25 @@ module.exports = (app) => {
   });
   // --------------------------------------------------------
 
-  /*
-  ** Route to create a new chart alert
-  */
-  app.post("/project/:project_id/chart/:chart_id/alert", verifyToken, checkPermissions("updateOwn"), (req, res) => {
-    // check to see if the recipients are in the same team
-    return teamController.getTeamMembers(req.user?.teamRole?.team_id)
-      .then((teamMembers) => {
-        const { recipients } = req.body;
-        const teamMemberEmails = teamMembers.map((member) => member.email);
-        const invalidRecipients = recipients
-          .filter((recipient) => !teamMemberEmails.includes(recipient));
-        if (invalidRecipients.length > 0) {
-          return new Promise((resolve, reject) => reject(new Error("Invalid recipients")));
-        }
-
-        return alertController.create(req.body);
-      })
-      .then((alert) => {
-        return res.status(200).send(alert);
-      })
-      .catch((error) => {
-        return res.status(400).send((error && error.message) || error);
+  const saveAlert = async (req, res) => {
+    try {
+      const alert = await alertController.save({
+        teamId: req.user.teamRole.team_id,
+        chartId: req.params.chart_id,
+        current: req.alert,
+        data: req.body,
       });
-  });
-  // --------------------------------------------------------
+      return res.status(200).send(alert);
+    } catch (error) {
+      if (error.message === "403") {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      return res.status(400).json({ message: "Could not save the alert. Check the alert settings." });
+    }
+  };
 
-  /*
-  ** Route to update a chart alert
-  */
-  app.put("/project/:project_id/chart/:chart_id/alert/:alert_id", verifyToken, checkPermissions("updateOwn"), (req, res) => {
-    // check to see if the recipients are in the same team
-    return teamController.getTeamMembers(req.user?.teamRole?.team_id)
-      .then((teamMembers) => {
-        const { recipients } = req.body;
-        const teamMemberEmails = teamMembers.map((member) => member.email);
-        const invalidRecipients = recipients
-          .filter((recipient) => !teamMemberEmails.includes(recipient));
-        if (invalidRecipients.length > 0) {
-          return new Promise((resolve, reject) => reject(new Error("Invalid recipients")));
-        }
-
-        return alertController.update(req.params.alert_id, req.body);
-      })
-      .then((alert) => {
-        return res.status(200).send(alert);
-      })
-      .catch((error) => {
-        return res.status(400).send((error && error.message) || error);
-      });
-  });
-  // --------------------------------------------------------
+  app.post("/project/:project_id/chart/:chart_id/alert", verifyToken, checkPermissions("updateOwn"), saveAlert);
+  app.put("/project/:project_id/chart/:chart_id/alert/:alert_id", verifyToken, checkPermissions("updateOwn"), saveAlert);
 
   /*
   ** Route to delete a chart alert

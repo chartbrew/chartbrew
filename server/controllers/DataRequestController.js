@@ -133,8 +133,7 @@ class RequestController {
       });
   }
 
-  async getBuilderMetadata(id, options = {}) {
-    const dataRequest = await this.findById(id);
+  async getBuilderMetadata(dataRequest, options = {}) {
     if (!dataRequest?.Connection?.id) {
       return Promise.reject(new Error(404));
     }

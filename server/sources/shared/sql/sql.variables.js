@@ -16,7 +16,7 @@ function escapeSqlString(value, isAlreadyQuoted, options = {}) {
 function formatSqlVariableValue(value, binding, isAlreadyQuoted, options = {}) {
   switch (binding?.type) {
     case "number":
-      return Number.isNaN(Number(value)) ? "0" : String(value);
+      return Number.isFinite(Number(value)) ? String(value) : "0";
     case "boolean":
       return (value === "true" || value === true) ? "TRUE" : "FALSE";
     case "date":

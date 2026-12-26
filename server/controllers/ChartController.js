@@ -26,6 +26,7 @@ const {
 const { processChartResult } = require("../modules/observations/processChartResult");
 
 const db = require("../models/models");
+const { hasProjectAccess } = require("../modules/connectionAccess");
 const { CHART_FIELDS, BINDING_FIELDS, pickFields, saveChartVersion, initializeHistory, chartAccess, checkDatasets } = require("../modules/chartVersions");
 const DatasetController = require("./DatasetController");
 const ConnectionController = require("./ConnectionController");
@@ -1196,18 +1197,24 @@ class ChartController {
       });
   }
 
-  findConnectionForProject(connectionId, projectId) {
+  findConnectionForProject(connectionId, projectId, user) {
     return db.Project.findByPk(projectId, { attributes: ["team_id"] })
       .then((project) => {
         if (!project) {
           throw new Error(404);
         }
         return this.connectionController.findByIdAndTeam(connectionId, project.team_id);
+      })
+      .then((connection) => {
+        if (user?.projects && !hasProjectAccess(connection, [Number(projectId)])) {
+          throw new Error("403");
+        }
+        return connection;
       });
   }
 
-  testQuery(chart, projectId) {
-    return this.findConnectionForProject(chart.connection_id, projectId)
+  testQuery(chart, projectId, user) {
+    return this.findConnectionForProject(chart.connection_id, projectId, user)
       .then((connection) => {
         const source = findSourceForConnection(connection);
         if (source?.backend?.runChartQuery) {
@@ -1229,7 +1236,7 @@ class ChartController {
           return new Promise((resolve) => resolve(cache));
         }
 
-        return this.findConnectionForProject(chart.connection_id, projectId);
+        return this.findConnectionForProject(chart.connection_id, projectId, user);
       })
       .then((connection) => {
         if (noSource === "true") {

@@ -5,7 +5,7 @@ const DataRequestController = require("../controllers/DataRequestController");
 const TeamController = require("../controllers/TeamController");
 const verifyToken = require("../modules/verifyToken");
 const DatasetController = require("../controllers/DatasetController");
-const ConnectionController = require("../controllers/ConnectionController");
+const { canUseConnections } = require("../modules/connectionAccess");
 const { getDataRecovery } = require("../modules/dataRecovery");
 
 const apiLimiter = (max = 10) => {
@@ -19,7 +19,6 @@ module.exports = (app) => {
   const dataRequestController = new DataRequestController();
   const teamController = new TeamController();
   const datasetController = new DatasetController();
-  const connectionController = new ConnectionController();
 
   const root = "/team/:team_id/datasets/:dataset_id/dataRequests";
   const hasProjectAccess = (projectIds = [], projects = []) => {
@@ -46,65 +45,26 @@ module.exports = (app) => {
     }
 
     const { role, projects } = teamRole;
-    let currentDataRequest;
-
-    // Handle permissions for teamOwner and teamAdmin
-    if (["teamOwner", "teamAdmin"].includes(role)) {
-      req.user.canAccessSensitiveConnectionMetadata = true;
-
-      if (req.params.id) {
-        currentDataRequest = await dataRequestController.findById(req.params.id);
-        if (`${currentDataRequest.dataset_id}` !== `${req.params.dataset_id}`) {
-          return res.status(403).json({ message: "Access denied" });
-        }
-      }
-
-      if (req?.body?.connection_id) {
-        const connection = await connectionController.findById(req.body.connection_id);
-        if (connection.team_id !== teamRole?.team_id) {
-          return res.status(403).json({ message: "Access denied" });
-        }
-      }
-
-      if (req?.body?.dataset_id) {
-        const dataset = await datasetController.findById(req.body.dataset_id);
-        if (dataset.team_id !== teamRole?.team_id) {
-          return res.status(403).json({ message: "Access denied" });
-        }
-      }
-
-      return next();
+    const teamAdmin = ["teamOwner", "teamAdmin"].includes(role);
+    if (!teamAdmin && (role !== "projectAdmin" || !hasProjectAccess(dataset.project_ids, projects))) {
+      return res.status(403).json({ message: "Access denied" });
     }
 
-    if (role === "projectAdmin") {
-      req.user.canAccessSensitiveConnectionMetadata = false;
-
-      if (!hasProjectAccess(dataset?.project_ids, projects)) {
-        return res.status(403).json({ message: "Access denied" });
-      }
-
-      if (req.params.id) {
-        currentDataRequest = await dataRequestController.findById(req.params.id);
-        if (`${currentDataRequest.dataset_id}` !== `${req.params.dataset_id}`) {
-          return res.status(403).json({ message: "Access denied" });
-        }
-      }
-
-      if (req?.body?.connection_id) {
-        const connectionChanged = !currentDataRequest || `${currentDataRequest.connection_id}` !== `${req.body.connection_id}`;
-
-        if (connectionChanged) {
-          const connection = await connectionController.findById(req.body.connection_id);
-          if (`${connection.team_id}` !== `${team_id}` || !hasProjectAccess(connection?.project_ids, projects)) {
-            return res.status(403).json({ message: "Access denied" });
-          }
-        }
-      }
-
-      return next();
+    const requests = dataset.DataRequests || [];
+    const current = requests.find((request) => String(request.id) === req.params.id);
+    if (req.params.id && !current) {
+      return res.status(403).json({ message: "Access denied" });
     }
 
-    return res.status(403).json({ message: "Access denied" });
+    const ids = current ? [current.connection_id] : requests.map((request) => request.connection_id);
+    if (req.body?.connection_id != null) ids.push(req.body.connection_id);
+    if (!await canUseConnections(ids.filter((id) => id != null), team_id, teamAdmin ? undefined : projects)) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    req.user.canAccessSensitiveConnectionMetadata = teamAdmin;
+    req.dataRequest = current;
+    return next();
   };
 
   /*
@@ -148,7 +108,7 @@ module.exports = (app) => {
   ** Route to get Data request by ID
   */
   app.get(`${root}/:id`, verifyToken, checkPermissions, (req, res) => {
-    return dataRequestController.findById()
+    return dataRequestController.findById(req.params.id)
       .then((dataRequest) => {
         return res.status(200).send(dataRequest);
       })
@@ -166,7 +126,7 @@ module.exports = (app) => {
   ** Route to get builder metadata for a data request without exposing connection secrets
   */
   app.get(`${root}/:id/builder-metadata`, verifyToken, checkPermissions, (req, res) => {
-    return dataRequestController.getBuilderMetadata(req.params.id, {
+    return dataRequestController.getBuilderMetadata(req.dataRequest, {
       propertyId: req.query.property_id,
       includeSensitive: !!req.user.canAccessSensitiveConnectionMetadata,
     })

@@ -2,6 +2,7 @@ const _ = require("lodash");
 const Sequelize = require("sequelize");
 
 const db = require("../models/models");
+const { canUseConnections } = require("../modules/connectionAccess");
 const DataRequestController = require("./DataRequestController");
 const { applyTransformation } = require("../modules/dataTransformations");
 const { applySourceVariables } = require("../sources/applySourceVariables");
@@ -958,6 +959,11 @@ class DatasetController {
       variableBindings: datasetVariableBindings = [],
       ...datasetData
     } = data;
+
+    const connectionIds = dataRequests.map((request) => request.connection_id);
+    if (!await canUseConnections(connectionIds, data.team_id, options.projectIds, transaction)) {
+      throw new Error("403");
+    }
 
     // Helper function to extract variable name from {{variableName}} format
     const extractVariableName = (name) => {

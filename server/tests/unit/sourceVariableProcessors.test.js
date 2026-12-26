@@ -52,6 +52,11 @@ describe("source-owned variable processors", () => {
       .toThrow("Required variable 'name' has no value provided and no default value");
   });
 
+  it.each(["Infinity", "-Infinity", "1e999"])("uses the numeric fallback for %s", (value) => {
+    const request = { query: "SELECT {{amount}}", VariableBindings: [{ name: "amount", type: "number" }] };
+    expect(applySqlVariables(request, { amount: value }).processedQuery).toBe("SELECT 0");
+  });
+
   it("treats SQL variable replacement values as literals", () => {
     const dataRequest = {
       query: "select * from users where name = '{{name}}' and role = 'user'",

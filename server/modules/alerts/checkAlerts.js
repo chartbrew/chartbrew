@@ -14,6 +14,7 @@ const {
   removePreviouslyTriggeredItems,
 } = require("./alertSeries");
 const webhookAlerts = require("./webhookAlerts");
+const { getAlertDestinations } = require("./destinations");
 
 const settings = require("../../settings");
 
@@ -84,6 +85,16 @@ async function processAlert(chart, alert, matches) {
   const alertsFound = removePreviouslyTriggeredItems(chart, alert, matches);
   if (alertsFound.length === 0) return false;
 
+  const project = await db.Project.findByPk(chart.project_id, { attributes: ["team_id"] });
+  if (!project) return false;
+
+  const destinations = await getAlertDestinations(
+    project.team_id,
+    alert.mediums?.email?.enabled ? alert.recipients : [],
+    alert.AlertIntegrations.filter((link) => link.enabled),
+  );
+  if (!destinations) return false;
+
   const dashboardUrl = `${settings.client}/dashboard/${chart.project_id}`;
   const thresholdText = getThresholdText(alert);
   const chartController = new ChartController();
@@ -100,7 +111,7 @@ async function processAlert(chart, alert, matches) {
   if (alert.mediums?.email?.enabled) {
     notifications.push(mail.sendChartAlert({
       chartName: chart.name,
-      recipients: alert.recipients,
+      recipients: destinations.recipients,
       thresholdText,
       alerts: alertsFound,
       dashboardUrl,
@@ -108,29 +119,17 @@ async function processAlert(chart, alert, matches) {
     }));
   }
 
-  try {
-    if (alert.AlertIntegrations?.length > 0) {
-      const integrations = await Promise.all(alert.AlertIntegrations
-        .filter((integration) => integration.enabled)
-        .map((integration) => {
-          return db.Integration.findByPk(integration.integration_id);
-        }));
-
-      integrations.filter(Boolean).forEach((integration) => {
-        if (integration.type === "webhook") {
-          notifications.push(webhookAlerts.send({
-            integration,
-            chart,
-            alertsFound,
-            alert,
-            snapshotUrl,
-          }));
-        }
-      });
+  destinations.integrations.forEach((integration) => {
+    if (integration.type === "webhook") {
+      notifications.push(webhookAlerts.send({
+        integration,
+        chart,
+        alertsFound,
+        alert,
+        snapshotUrl,
+      }));
     }
-  } catch (error) {
-    console.log("Could not process integration alerts", error); // oxlint-disable-line no-console
-  }
+  });
 
   const notificationResults = await Promise.allSettled(notifications);
   notificationResults.forEach((result) => {

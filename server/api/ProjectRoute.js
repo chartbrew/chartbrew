@@ -337,7 +337,7 @@ module.exports = (app) => {
         let filteredProjects = projects;
         if (req.user.projects) {
           filteredProjects = projects.filter((o) => {
-            return req.user.projects.includes(o.id) || o.ghost;
+            return !o.ghost && req.user.projects.includes(o.id);
           });
         }
 
